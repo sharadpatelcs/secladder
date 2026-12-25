@@ -62,10 +62,11 @@ const BADGE_DEFS = [
   ["first-lesson", "First artifact read", "baseline", "Complete one lesson"],
   ["ten-lessons", "Ten down", "10 lessons", "Complete 10 lessons"],
   ["forty-lessons", "Deep practice", "40 lessons", "Complete 40 lessons"],
-  ["all-lessons", "Full curriculum", "78 lessons", "Complete every lesson"],
+  ["all-lessons", "Full curriculum", "every lesson", "Complete every lesson"],
   ["first-mod", "Module closed", "challenge 01", "Pass a module assessment"],
   ["six-mods", "Six closed", "challenge 06", "Pass 6 module assessments"],
-  ["all-mods", "All 19 closed", "challenge all", "Pass every module assessment"],
+  ["all-mods", "All modules closed", "challenge all", "Pass every module assessment"],
+  ["secplus", "Security+ ready", "sy0-701", "Close every Security+ module"],
   ["perfectionist", "Clean sweeps", "10 perfect", "Ace 10 checks with perfect scores"],
   ["streak7", "Consistent", "7 days", "Practice 7 days in a row"],
 ];
@@ -85,6 +86,8 @@ function checkBadges() {
   if (mods >= 1) award("first-mod");
   if (mods >= 6) award("six-mods");
   if (mods >= SEC_LEVELS.reduce((a, lv) => a + lv.modules.length, 0)) award("all-mods");
+  const sp = SEC_LEVELS.find((lv) => lv.id === "secplus");
+  if (sp && sp.modules.every((m) => S.challenges[m.id]?.passed)) award("secplus");
   const perfects = Object.values(S.done).filter((v) => v.total && v.score === v.total).length
     + Object.values(S.challenges).filter((v) => v.total && v.score === v.total).length;
   if (perfects >= 10) award("perfectionist");
@@ -118,6 +121,13 @@ function artifactHTML(a) {
 function diagramHTML(d) {
   if (!d) return "";
   return `<figure class="diagram">
+    ${d.title ? `<div class="dg-title">${esc(d.title)}</div>` : ""}
+    ${d.svg}
+  </figure>`;
+}
+function simpleHTML(d) {
+  if (!d) return "";
+  return `<figure class="diagram simple">
     ${d.title ? `<div class="dg-title">${esc(d.title)}</div>` : ""}
     ${d.svg}
   </figure>`;
@@ -261,6 +271,8 @@ function renderLesson(key) {
     <h1>${esc(s.title)}</h1>
     <p class="lede">${esc(m.title)} · ${s.mins} min${done ? ` · completed ${done.score}/${done.total}` : ""}</p>
     <div class="intro">${s.intro}</div>
+    ${s.explain || ""}
+    ${simpleHTML(s.simple)}
     ${artifactHTML(s.artifact)}
     ${diagramHTML(s.diagram)}
     ${s.notes || ""}

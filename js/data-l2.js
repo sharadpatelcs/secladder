@@ -15,6 +15,28 @@ SEC_LEVELS.push({
     {
       id: "firewalls", title: "Firewalls & packet filtering", mins: 6,
       intro: `<p>A firewall is a ruleset, and rulesets are read top-down with first-match-wins semantics. The two questions that matter on any box: what's the default policy, and what do the early broad rules shadow?</p>`,
+      explain: `<div class="explain">
+        <h4>What a firewall does</h4>
+        <p>A firewall enforces policy on network traffic by inspecting packets and deciding, per flow, whether to allow, drop or reject. Packet filters work at layers 3 and 4: source and destination address, port, protocol, interface. Stateful firewalls add a connection table, so replies to allowed outbound traffic are accepted without a matching inbound rule. The problem it solves is bounding reachability: every open port is attack surface, and the firewall is the control that shrinks it.</p>
+        <h4>How rules actually evaluate</h4>
+        <p>Netfilter-style engines (<code>iptables</code>, <code>nftables</code>, and most cloud security groups) walk the ruleset top-down and stop at the first match; if nothing matches, the chain's default policy applies. Order is therefore policy in itself: a broad ACCEPT placed above a DROP shadows it permanently. The classic baseline is default DROP on INPUT, accept ESTABLISHED,RELATED early, then narrow permits per service and per source subnet. OUTPUT and FORWARD get their own chains, so egress filtering is the same mechanism pointed outward.</p>
+        <h4>Real-world usage</h4>
+        <ul>
+        <li>Perimeter: restrict management ports such as <code>22</code> and <code>3389</code> to VPN or admin subnets only.</li>
+        <li>Host level: a local firewall on every server limits east-west blast radius if the perimeter is bypassed.</li>
+        <li>Cloud: security groups are stateful and deny by default; network ACLs are stateless and rule order matters.</li>
+        <li>Egress: allow only needed destinations and alert on the rest. Outbound control is what actually disrupts C2 beacons from already-compromised hosts.</li>
+        </ul>
+        <h4>Mistakes and exam traps</h4>
+        <ul>
+        <li>Appending a new allow below a blanket DROP: it never matches. Read position before meaning.</li>
+        <li>Assuming default ACCEPT is safe because rules exist. Anything unlisted is open.</li>
+        <li>Allowing <code>445</code> or <code>3389</code> broadly: wormable exposure (EternalBlue) and ransomware paths.</li>
+        <li>Confusing REJECT (sends a response, fails fast, easier debugging) with DROP (silent; slows scanners, harder to diagnose).</li>
+        <li>Forgetting IPv6: an open <code>ip6tables</code> side bypasses the whole IPv4 ruleset.</li>
+        </ul>
+      </div>`,
+      simple: { title: "First match wins", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="35" width="160" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="140" y="74" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">RULE 1</text><line x1="220" y1="70" x2="280" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="280,70 270,65 270,75" fill="hsl(217 32% 30%)"/><rect x="280" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="360" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">RULE 2</text><line x1="440" y1="70" x2="500" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="500,70 490,65 490,75" fill="hsl(217 32% 30%)"/><rect x="500" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="580" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">DEFAULT</text></svg>` },
       artifact: {
         caption: "iptables -S INPUT",
         type: "terminal",
@@ -33,6 +55,28 @@ SEC_LEVELS.push({
     {
       id: "ids", title: "IDS vs IPS", mins: 6,
       intro: `<p>An IDS watches a copy of the traffic (SPAN port, tap) and can only alert; an IPS sits inline and can drop. The deployment mode shows up in the alert record itself — the <code>action</code> field tells you whether the engine could do anything at all.</p>`,
+      explain: `<div class="explain">
+        <h4>Detection versus prevention</h4>
+        <p>An intrusion detection system watches traffic or host activity and raises alerts; it cannot stop anything. An intrusion prevention system sits inline and can drop, reset or block. The distinction is deployment, not intelligence: the same Suricata engine runs in IDS mode off a SPAN port or tap, or in IPS mode in the packet path. In an alert record, <code>action:"allowed"</code> means detect-and-pass (IDS); a block or drop action means inline prevention.</p>
+        <h4>How detection works</h4>
+        <p>Signature detection matches known patterns: byte sequences, protocol fields, exploit strings. It is precise, low on false positives, and blind to genuinely novel attacks. Anomaly detection baselines normal behavior and flags deviations; it catches zero-days and insider oddness, but needs training time and generates noise whenever the baseline shifts. Mature programs run both: signatures for known-bad, anomaly for the unexpected.</p>
+        <h4>NIDS versus HIDS, and placement</h4>
+        <ul>
+        <li>NIDS (Suricata, Zeek) sees network flows: broad visibility, but encrypted content is opaque and host-only events are missed.</li>
+        <li>HIDS/EDR (Sysmon, osquery, agent-based) sees process, file and registry activity on the endpoint: survives encryption, per-host coverage.</li>
+        <li>Placement: monitor ingress and egress at the perimeter and, more valuable today, east-west traffic between segments.</li>
+        <li>Inline IPS is a single point of failure; deploy with a fail-open hardware bypass when link availability outranks prevention.</li>
+        </ul>
+        <h4>Mistakes and exam traps</h4>
+        <ul>
+        <li>Buying an IPS and expecting prevention while it still hangs off a mirror port.</li>
+        <li>Untuned rules: one noisy signature floods the queue and buries real alerts. Fix with pass rules or thresholds for the offending host, never by deleting the rule.</li>
+        <li>Exam trap: an IDS can observe and alert, but only an inline or endpoint control can act.</li>
+        <li>TLS everywhere does not make an IDS useless: metadata, SNI, flow sizes and endpoint telemetry still carry signal.</li>
+        </ul>
+      <p>Deployment detail worth knowing: tap mode duplicates traffic electrically and adds zero latency; SPAN ports oversubscribe under load and drop packets silently, so high-volume sensors prefer taps. When sizing an inline IPS, budget for throughput at peak with inspection enabled, not the datasheet maximum with inspection off, and test the bypass card's fail-open behavior during a maintenance window before trusting it in production.</p>
+      </div>`,
+      simple: { title: "IDS sees a copy", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="140" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">TRAFFIC</text><line x1="220" y1="70" x2="280" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="280,70 270,65 270,75" fill="hsl(217 32% 30%)"/><rect x="280" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="360" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">COPY</text><line x1="440" y1="70" x2="500" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="500,70 490,65 490,75" fill="hsl(217 32% 30%)"/><rect x="500" y="35" width="160" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="580" y="74" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">ALERT</text></svg>` },
       artifact: {
         caption: "suricata local.rules + eve.json alert record",
         type: "log",
@@ -51,6 +95,26 @@ SEC_LEVELS.push({
     {
       id: "vpn", title: "VPNs & tunnels", mins: 6,
       intro: `<p>A site-to-site VPN is two gateways that authenticate and build keys (IKE), then encapsulate traffic (ESP). The security question that decides everything else is <strong>what the tunnel can reach</strong> — the traffic selectors, and whether split tunneling routes flows around inspection.</p>`,
+      explain: `<div class="explain">
+        <h4>What a VPN is for</h4>
+        <p>A VPN builds an authenticated, encrypted path across an untrusted network so remote sites or users can communicate as if local. Two jobs: authenticate the peers and derive keys (IKE for IPsec; TLS for SSL VPNs), then encapsulate and encrypt the data (ESP for IPsec). Site-to-site connects gateways and subnets; remote-access connects a client to a concentrator. The security question that decides everything else is scope: which subnets, which routes, and whether traffic can bypass the tunnel.</p>
+        <h4>How the IPsec pieces fit</h4>
+        <p>IKE phase 1 authenticates the gateways (certificates or PSK) and builds a secure control channel. Phase 2 negotiates the CHILD SAs that carry traffic, scoped by traffic selectors: the subnets on each side. The INSTALLED line in <code>ipsec statusall</code> shows those selectors; anything outside them never enters the tunnel. ESP in tunnel mode encapsulates the whole IP packet, hiding internal addressing; NAT traversal (UDP 4500) wraps ESP when NAT breaks it.</p>
+        <h4>Real-world usage</h4>
+        <ul>
+        <li>Site-to-site: hub and branch gateways exchange <code>leftsubnet</code>/<code>rightsubnet</code>. A missing subnet is the most common cause of "tunnel is up but traffic fails".</li>
+        <li>Remote access: per-user certificates plus MFA at the concentrator; always-on policies for managed laptops.</li>
+        <li>Split tunneling: only corporate subnets ride the tunnel. Convenient, but traffic to other destinations skips corporate egress monitoring and filtering. A deliberate policy trade, not a bug.</li>
+        </ul>
+        <h4>Mistakes and exam traps</h4>
+        <ul>
+        <li>Diagnosing algorithm mismatches when the real fault is a selector. Verify the INSTALLED subnets first.</li>
+        <li>IKE aggressive mode with PSK exposes hash material to offline guessing; prefer IKEv2 with certificates.</li>
+        <li>A VPN concentrator is an internet-facing device: patch SLAs and phishing-resistant MFA on VPN access are standard audit findings, and unpatched VPN CVEs have started major ransomware intrusions.</li>
+        <li>Exam trap: an ESTABLISHED tunnel with no passing traffic is almost always a selector problem, not a crypto problem.</li>
+        </ul>
+      </div>`,
+      simple: { title: "Encrypted tunnel", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="140" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">SITE A</text><line x1="220" y1="70" x2="280" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="280,70 270,65 270,75" fill="hsl(217 32% 30%)"/><rect x="280" y="35" width="160" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="74" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">TUNNEL</text><line x1="440" y1="70" x2="500" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="500,70 490,65 490,75" fill="hsl(217 32% 30%)"/><rect x="500" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="580" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">SITE B</text></svg>` },
       artifact: {
         caption: "strongSwan ipsec.conf + ipsec statusall",
         type: "terminal",
@@ -68,6 +132,27 @@ SEC_LEVELS.push({
     {
       id: "segmentation", title: "Segmentation, VLANs & zero trust basics", mins: 7,
       intro: `<p>VLANs split a switch into broadcast domains; the security value appears only when an L3 firewall restricts traffic <em>between</em> them. Zero trust generalizes the idea: no flow is trusted because of where it came from — every flow is authenticated and authorized.</p>`,
+      explain: `<div class="explain">
+        <h4>What segmentation is</h4>
+        <p>Segmentation splits one flat network into zones so a compromise in one cannot freely reach the others. A VLAN divides a switch into separate broadcast domains, which is a traffic-management feature. Security appears only when an L3 firewall enforces policy between VLANs: which zones may talk, to which hosts, on which ports. Without that policy, VLANs are rooms without doors.</p>
+        <h4>How it works in practice</h4>
+        <p>Hosts in one VLAN reach another VLAN only through a router or L3 firewall, so inter-VLAN policy is enforced at one choke point. Tiers are typical: user, server, management, guest, IoT, cardholder. Design least-privilege flows first (DNS, specific application ports), then permit exactly those. Zero trust generalizes the idea: no flow is trusted because of its network location. Every flow is authenticated, authorized and encrypted, based on identity and device posture rather than IP ranges.</p>
+        <h4>Why it matters</h4>
+        <ul>
+        <li>Lateral movement: ransomware on one workstation reaches file servers over SMB within minutes on a flat /16; a server zone that permits SMB only from subnets that need it removes that path.</li>
+        <li>Blast radius: guest and IoT devices are isolated from corporate assets by default.</li>
+        <li>Compliance: PCI DSS scoping and similar frameworks lean on segment boundaries with controlled ACLs.</li>
+        </ul>
+        <h4>Mistakes and exam traps</h4>
+        <ul>
+        <li>Believing VLAN assignment alone is a security control. An any/any inter-VLAN permit defeats the boundary, as the artifact's guest rule shows.</li>
+        <li>Management VLAN reachable from user zones; it should be the most restricted path in the network.</li>
+        <li>Flat addressing that stays "temporary" for years; segmentation debt becomes migration debt.</li>
+        <li>Exam trap: zero trust is an architecture of per-session authentication and least-privilege authorization, not a product you can buy.</li>
+        </ul>
+      <p>Operational detail: microsegmentation takes the idea to host level, where agents or distributed firewalls enforce policy workload-to-workload regardless of subnet, which is how zero-trust networks contain east-west movement inside a zone. When auditing an existing design, ask for two artifacts: the VLAN table and the inter-VLAN policy. The first proves separation exists; the second proves anyone thought about what should cross it. A boundary with only any/any rules is a boundary in name.</p>
+      </div>`,
+      simple: { title: "Zone boundary", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="140" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">GUEST</text><line x1="220" y1="70" x2="280" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="280,70 270,65 270,75" fill="hsl(217 32% 30%)"/><rect x="280" y="35" width="160" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="74" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">FIREWALL</text><line x1="440" y1="70" x2="500" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="500,70 490,65 490,75" fill="hsl(217 32% 30%)"/><rect x="500" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="580" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">CORP</text></svg>` },
       artifact: {
         caption: "sw1# show vlan brief + inter-VLAN policy",
         type: "terminal",
@@ -86,6 +171,26 @@ SEC_LEVELS.push({
     {
       id: "wireless", title: "Wireless security", mins: 6,
       intro: `<p>WPA2-PSK puts every user's security in one shared passphrase; WPA2/WPA3-Enterprise (802.1X/EAP) authenticates each user against RADIUS. WPA3 adds SAE, which resists offline dictionary attacks against captured handshakes. The other wireless risk is impersonation: a rogue AP that borrows your SSID.</p>`,
+      explain: `<div class="explain">
+        <h4>Personal versus enterprise</h4>
+        <p>WPA2-PSK secures a network with one shared passphrase: everyone holds the same secret, and departed staff keep knowing it. WPA2/WPA3-Enterprise (802.1X) authenticates each user individually: the AP relays an EAP conversation to a RADIUS server, typically EAP-TLS with certificates or PEAP-MSCHAPv2 with credentials. Enterprise delivers per-user identity, instant revocation on departure, and per-user logs. Staff networks get Enterprise; guest networks can tolerate a PSK with client isolation.</p>
+        <h4>What WPA3 changes</h4>
+        <p>Under WPA2-PSK, an attacker who captures the 4-way handshake can test passphrase guesses offline, at whatever speed the hardware allows. WPA3's SAE replaces it with a Dragonfly (Diffie-Hellman style) exchange: each guess requires an online exchange with the AP, so captured traffic contains nothing to brute-force offline. SAE also provides forward secrecy. Transition mode runs WPA2 and WPA3 side by side, which lets clients that accept the older mode drag security down.</p>
+        <h4>Impersonation attacks</h4>
+        <ul>
+        <li>Evil twin: an attacker AP borrows your SSID, often with a stronger signal on the same channel, and waits for auto-connect clients. Verify by BSSID, never by SSID.</li>
+        <li>Rogue AP: an unauthorized device bridging the corporate LAN; find it with RF scanning and 802.1X port controls.</li>
+        <li>Karma-style attacks answer probe requests for any network; modern clients probe less, but chatty applications still leak SSIDs.</li>
+        </ul>
+        <h4>Mistakes and exam traps</h4>
+        <ul>
+        <li>MAC filtering and hidden SSIDs are speed bumps, not controls; both are trivially bypassed.</li>
+        <li>WPS is an offline-recoverable PIN design; disable it.</li>
+        <li>Exam trap: WPA3-SAE fixes offline passphrase guessing. It does nothing about evil twins; impersonation is answered by BSSID validation and 802.1X.</li>
+        </ul>
+      <p>Practical hardening beyond the protocol: use unique PSKs per guest network and rotate them on a schedule; enable Protected Management Frames (PMF, 802.11w) to blunt deauthentication-style disruption; keep guest traffic on its own VLAN with client isolation so guests cannot attack each other or the corporate segment; and monitor the air from the defender's side, because an attacker's AP never appears in controller inventories. Periodic site surveys catch both rogue and evil-twin devices before they harvest credentials.</p>
+      </div>`,
+      simple: { title: "Per-user auth", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="140" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">CLIENT</text><line x1="220" y1="70" x2="280" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="280,70 270,65 270,75" fill="hsl(217 32% 30%)"/><rect x="280" y="35" width="160" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="74" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">802.1X</text><line x1="440" y1="70" x2="500" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="500,70 490,65 490,75" fill="hsl(217 32% 30%)"/><rect x="500" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="580" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">RADIUS</text></svg>` },
       artifact: {
         caption: "hostapd.conf + wpa_cli scan_results",
         type: "terminal",
@@ -122,6 +227,28 @@ SEC_LEVELS.push({
     {
       id: "injection", title: "OWASP & injection attacks", mins: 7,
       intro: `<p>Injection is untrusted input interpreted as code — SQL, OS commands, LDAP. One fix class covers it: keep data and code separated, preferably with parameterized statements whose escaping the driver owns. Input filters and string-replace helpers are fragile by comparison.</p>`,
+      explain: `<div class="explain">
+        <h4>The core problem</h4>
+        <p>Injection happens when untrusted input is interpreted as code by an interpreter: SQL, an OS shell, LDAP, XPath. The vulnerable pattern is always the same: strings are concatenated into a statement, so input characters can change the statement's structure. The fix class is equally uniform: keep data and code separated at the boundary, so the interpreter receives values it cannot confuse with syntax.</p>
+        <h4>How parameterized statements work</h4>
+        <p>A prepared statement sends the query skeleton with placeholders (<code>?</code> or <code>:name</code>), then the values separately; the driver binds them as typed data. Quotes inside values are escaped by the driver, and a value can never terminate a string or append a clause. This is not input filtering. Malicious input is simply treated as data. Stored procedures help only when parameterized internally; dynamic SQL inside one reopens the hole.</p>
+        <h4>The injection families</h4>
+        <ul>
+        <li>Classic SQLi: authentication bypass, UNION-based extraction, error-based leakage.</li>
+        <li>Blind SQLi: no error surfaces, so data is inferred from boolean differences in responses or time delays (<code>SLEEP()</code>).</li>
+        <li>Command injection: input reaches <code>system()</code>, <code>exec()</code> or shell invocations. Fix with argument arrays and allowlists, never string assembly.</li>
+        <li>Second-order: stored input is concatenated later in a different code path, so encoding at write time does not cover it.</li>
+        </ul>
+        <h4>Mistakes and exam traps</h4>
+        <ul>
+        <li>Quote-doubling or hand-escaping input: misses numeric contexts, identifiers and ORDER BY positions, which cannot be parameterized. Validate those against an allowlist.</li>
+        <li>Trusting the ORM: <code>raw()</code>, string-built ORDER BY, and dynamic table or column names bypass binding.</li>
+        <li>WAFs as the primary fix: encodings slip past; parameterization is the durable control.</li>
+        <li>Verbose database errors are an attacker's oracle: log server-side, return generic messages.</li>
+        </ul>
+      <p>Verification closes the loop: test with a benign payload that changes meaning visibly, such as a quote plus a tautology, and confirm in the driver's log that the query kept its structure with the payload bound as a value. Keep database accounts least-privileged so even a successful injection cannot drop tables or read other schemas, and disable stacked-query execution where the driver allows it.</p>
+      </div>`,
+      simple: { title: "Bind, don't concat", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="140" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">INPUT</text><line x1="220" y1="70" x2="280" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="280,70 270,65 270,75" fill="hsl(217 32% 30%)"/><rect x="280" y="35" width="160" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="74" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">PARAMS</text><line x1="440" y1="70" x2="500" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="500,70 490,65 490,75" fill="hsl(217 32% 30%)"/><rect x="500" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="580" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">DATABASE</text></svg>` },
       artifact: {
         caption: "POST /login + mysql general log + the fix",
         type: "code",
@@ -140,6 +267,27 @@ SEC_LEVELS.push({
     {
       id: "xss", title: "Cross-site scripting", mins: 6,
       intro: `<p>XSS is injection into the page's own language: HTML or JavaScript. Reflected comes off the request, stored off the database, DOM-based off client-side sinks like <code>innerHTML</code>. The fix is context-aware output encoding — HTML-escaping text nodes does nothing for an attribute or a JS string context.</p>`,
+      explain: `<div class="explain">
+        <h4>The three flavors</h4>
+        <p>XSS injects attacker-controlled JavaScript into a victim's page, executing with the page's origin: its cookies, its DOM, and the ability to issue authenticated requests. Reflected: the payload arrives in the request (query, header) and the server echoes it unencoded. Stored: the payload persists in a profile field or comment and fires for every viewer, the highest-impact flavor. DOM-based: the vulnerability is client-side, where data from <code>location</code> or <code>postMessage</code> reaches a dangerous sink such as <code>innerHTML</code>, <code>eval</code> or <code>document.write</code>; the server never sees it.</p>
+        <h4>Context-aware output encoding</h4>
+        <p>Encoding must match the parser context where the data lands. HTML text body: escape <code>&lt;</code>, <code>&gt;</code> and <code>&amp;</code>. Inside an attribute: escape quotes as well (<code>htmlspecialchars(..., ENT_QUOTES)</code>) and quote the attribute. Inside a JavaScript string: JSON-encode, not HTML-escape. In a URL: percent-encode and validate the scheme, since <code>javascript:</code> is not a safe scheme. Encode at output, immediately before data enters its context; the same value may need different encodings in two places on one page.</p>
+        <h4>Defenses in depth</h4>
+        <ul>
+        <li>Prefer <code>textContent</code> over <code>innerHTML</code>; sanitize with DOMPurify only when HTML is genuinely required.</li>
+        <li>CSP with nonce- or hash-based <code>script-src</code> blocks injected inline scripts; <code>'unsafe-inline'</code> mostly voids that value.</li>
+        <li><code>HttpOnly</code> keeps the session cookie out of <code>document.cookie</code>, but the script can still act as the user, so it limits theft, not compromise.</li>
+        <li>Frameworks encode by default; risk returns at escapes like <code>dangerouslySetInnerHTML</code>.</li>
+        </ul>
+        <h4>Mistakes and exam traps</h4>
+        <ul>
+        <li>Encoding once at input: corrupts stored data and misses other contexts, including second-order DOM sinks.</li>
+        <li>Server-side HTML-escaping as the fix for a DOM-XSS sink: wrong tool at the wrong layer.</li>
+        <li>Exam trap: HttpOnly stops cookie exfiltration, not session action. The script can still transfer funds.</li>
+        </ul>
+      <p>Hunting for the flaw: trace every value that crosses from request or storage into markup, and classify the sink before choosing the encoding. Trust boundaries matter more than quotes: a payload that survives one context unencoded usually has a sibling path that does too, so fix the encoding policy per template, not the single reported parameter.</p>
+      </div>`,
+      simple: { title: "Encode at output", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="140" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">DATA</text><line x1="220" y1="70" x2="280" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="280,70 270,65 270,75" fill="hsl(217 32% 30%)"/><rect x="280" y="35" width="160" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="74" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">ENCODE</text><line x1="440" y1="70" x2="500" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="500,70 490,65 490,75" fill="hsl(217 32% 30%)"/><rect x="500" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="580" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">PAGE</text></svg>` },
       artifact: {
         caption: "GET /search?q=... + template + served response",
         type: "log",
@@ -158,6 +306,28 @@ SEC_LEVELS.push({
     {
       id: "authz", title: "Broken access control & session attacks", mins: 7,
       intro: `<p>Access control fails when the server trusts identifiers the client controls — object IDs, role flags, hidden URLs — or when session tokens are predictable or stealable. The rule: authenticate the user, then authorize the <strong>object</strong>, server-side, on every request.</p>`,
+      explain: `<div class="explain">
+        <h4>Authentication versus authorization</h4>
+        <p>Authentication proves who the caller is; authorization decides what that caller may do to this object. Broken access control ranks at the top of the OWASP list because it is everywhere and because frameworks automate the first half and none of the second. The rule: authenticate the user, then authorize the object, server-side, on every request, including APIs, exports and anything a mobile app or SPA calls.</p>
+        <h4>IDOR and its relatives</h4>
+        <p>Insecure direct object reference: the endpoint takes a client-supplied identifier (<code>/api/invoice/1042</code>) and loads it with no ownership check, so walking sequential IDs reads other tenants' data. Horizontal escalation crosses tenants at the same role; vertical escalation reaches functions of a higher role. Function-level failures hide admin URLs or buttons behind the UI, but a direct request to a hidden endpoint must still be checked server-side.</p>
+        <h4>Session management</h4>
+        <ul>
+        <li>Session identifiers: high-entropy CSPRNG values, never counters or timestamps. Predictable IDs turn hijacking into an enumeration exercise.</li>
+        <li>Cookies: <code>Secure</code>, <code>HttpOnly</code>, <code>SameSite</code>; regenerate the ID at login to stop fixation.</li>
+        <li>Tokens (JWT): validate signature, issuer, audience and expiry server-side. A signed claim is data, not a decision.</li>
+        <li>Logout and password change must invalidate the server-side session, not just clear a cookie.</li>
+        </ul>
+        <h4>Mistakes and exam traps</h4>
+        <ul>
+        <li>Load-then-filter: fetch any row, then check ownership in application code. One forgotten path leaks. Scope the query itself so foreign IDs 404.</li>
+        <li>Client-side role checks are UX; calling the API directly bypasses them entirely.</li>
+        <li>Trusting referer headers, hidden fields or URL secrecy as authorization.</li>
+        <li>Exam trap: 200 responses on foreign IDs in an access log are the IDOR signature. Follow the sequential IDs.</li>
+        </ul>
+      <p>Design pattern that scales: centralize the decision. A policy layer or middleware checks ownership and role before the handler runs, so no endpoint can forget, and tests cover the negative cases, meaning user A requests user B's object and expects 404. Log authorization failures where analysts can alert on them; a burst of foreign-ID 404s is someone enumerating your objects, and that signal is free if you log it.</p>
+      </div>`,
+      simple: { title: "Check the object", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="140" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">LOGIN</text><line x1="220" y1="70" x2="280" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="280,70 270,65 270,75" fill="hsl(217 32% 30%)"/><rect x="280" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="360" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">SESSION</text><line x1="440" y1="70" x2="500" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="500,70 490,65 490,75" fill="hsl(217 32% 30%)"/><rect x="500" y="35" width="160" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="580" y="74" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">OWNER CHECK</text></svg>` },
       artifact: {
         caption: "invoice API (Flask) + access.log",
         type: "code",
@@ -175,6 +345,28 @@ SEC_LEVELS.push({
     {
       id: "hardening", title: "Secure headers, CSRF & secure coding", mins: 6,
       intro: `<p>Response headers are cheap, durable controls: CSP constrains script sources, HSTS forces HTTPS, cookie attributes bind sessions to TLS and same-site requests. CSRF is the server-side complement — state-changing endpoints must verify intent, not just receive a cookie.</p>`,
+      explain: `<div class="explain">
+        <h4>Why headers carry so much value</h4>
+        <p>Response headers are controls configured once at the edge that keep working on every page, including the ones you forget. CSP constrains which scripts may run and is the backstop that turns an XSS into broken markup. HSTS forces HTTPS for future visits. Cookie attributes bind the session to TLS and same-site contexts. They are cheap, testable with <code>curl -sI</code>, and gradeable by scanners.</p>
+        <h4>The core set</h4>
+        <ul>
+        <li><code>Content-Security-Policy</code>: start with <code>default-src 'self'</code> and allow scripts only by nonce or hash. <code>'unsafe-inline'</code> lets any injected script run and defeats most of the protection.</li>
+        <li><code>Strict-Transport-Security</code>: <code>max-age=31536000</code> plus <code>includeSubDomains</code>. A <code>max-age=0</code> actively deletes the browser's enforcement state, the opposite of enforcing it.</li>
+        <li>Cookies: <code>Secure; HttpOnly; SameSite=Lax</code> (or <code>Strict</code>). <code>None</code> only for genuine cross-site needs, always with <code>Secure</code>.</li>
+        <li><code>X-Frame-Options</code> or CSP <code>frame-ancestors</code> against clickjacking; <code>Referrer-Policy</code> to limit leakage.</li>
+        </ul>
+        <h4>CSRF mechanics</h4>
+        <p>The browser attaches cookies automatically to any request to the cookie's domain, whatever page initiates it. That ambient authority is what CSRF abuses: a forged form on another origin posts to <code>/transfer</code> and arrives fully authenticated. Defenses: an unpredictable per-session token submitted with every state-changing request; <code>SameSite=Lax/Strict</code> cookies; verifying Origin or Referer only as a secondary check, since Origin can be absent and is client-influenced.</p>
+        <h4>Mistakes and exam traps</h4>
+        <ul>
+        <li>SameSite=None without tokens reopens forged cross-site posts.</li>
+        <li>GET endpoints that change state: any link, prefetcher or image tag can trigger them.</li>
+        <li>Version-revealing headers (<code>Server</code>, <code>X-Powered-By</code>) widen recon; strip them.</li>
+        <li>Exam trap: HSTS is enforced by the browser only after the first HTTPS response delivers it; the first visit is still downgradable.</li>
+        </ul>
+      <p>Rollout order matters: add headers in report-only or permissive modes first, watch for breakage, then tighten. CSP is iterative because inline handlers and legacy scripts violate strict policies; use the report-only header and its reporting endpoint to build the allowlist before enforcing. SameSite changes likewise break embedded partners silently, so stage them with a compatibility window and notify integration owners before the change ships.</p>
+      </div>`,
+      simple: { title: "Header controls", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="140" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">HSTS</text><line x1="220" y1="70" x2="280" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="280,70 270,65 270,75" fill="hsl(217 32% 30%)"/><rect x="280" y="35" width="160" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="74" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">CSP</text><line x1="440" y1="70" x2="500" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="500,70 490,65 490,75" fill="hsl(217 32% 30%)"/><rect x="500" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="580" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">COOKIES</text></svg>` },
       artifact: {
         caption: "curl -sI https://app.corp.io",
         type: "terminal",
@@ -211,6 +403,27 @@ SEC_LEVELS.push({
     {
       id: "mfa", title: "Passwords, MFA & phishing resistance", mins: 6,
       intro: `<p>Modern password guidance (NIST 800-63B) is length plus breach screening, not composition theater. MFA multiplies attack cost, but factor types differ sharply: SMS and push can be relayed or fatigued; FIDO2/WebAuthn binds the ceremony to the origin and is phishing-resistant in practice.</p>`,
+      explain: `<div class="explain">
+        <h4>Passwords done right</h4>
+        <p>NIST 800-63B replaced composition theater with length, usability and breach screening: minimum of 8 characters for user-chosen and 15 for machine-generated secrets, long passphrases and all characters allowed, new passwords checked against breached-corpus lists, and forced periodic rotation dropped because it drives predictable patterns rather than security. Rate limiting and lockout policy slow online guessing, but credential stuffing replays breached credentials at scale, so screening beats complexity rules.</p>
+        <h4>Factor types, ranked</h4>
+        <ul>
+        <li>FIDO2/WebAuthn passkeys and security keys: the strongest. The private key never leaves the device and the signature is bound to the origin's RP ID, so a lookalike site's challenge is worthless elsewhere. Phishing-resistant by construction.</li>
+        <li>TOTP apps: 30-second codes from a shared seed. Better than SMS, still relayable in real time by a live phishing proxy.</li>
+        <li>Push approval: convenient, but fatigue attacks spam prompts until one lands. Number matching raises the bar.</li>
+        <li>SMS: relayable, hijackable through SIM swaps, the weakest enrolled factor. Use it last, not first.</li>
+        </ul>
+        <h4>How attacks actually run</h4>
+        <p>A phish harvests a password; an adversary-in-the-middle proxy relays the TOTP code or push approval in real time; the attacker logs in as the user. MFA fatigue spams pushes at 03:00 until the fourth one is approved. Spraying tries a few passwords across thousands of accounts to stay under lockout thresholds. Unenrolled accounts shortcut all of it: a phished password alone is sufficient.</p>
+        <h4>Mistakes and exam traps</h4>
+        <ul>
+        <li>Treating MFA coverage as binary: the account with no second factor is the phish that succeeds.</li>
+        <li>Exam trap: the FIDO2 ceremony is phishing-resistant, but users can still be talked into enrolling an attacker's key. Verify enrollment changes.</li>
+        <li>After a successful phish: reset the password, revoke sessions and tokens, check MFA re-enrollment and mailbox forwarding rules.</li>
+        </ul>
+      <p>Rollout guidance: enroll everyone first so no uncovered accounts remain, then walk the estate up the factor ladder, starting with administrators, finance and remote access. Recovery flows are the forgotten half of MFA: a second factor that can be reset with a phone call is just a second password, so recovery must require proof of identity and trigger an alert on every use.</p>
+      </div>`,
+      simple: { title: "Two factors", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="140" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">PASSWORD</text><line x1="220" y1="70" x2="280" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="280,70 270,65 270,75" fill="hsl(217 32% 30%)"/><rect x="280" y="35" width="160" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="74" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">FACTOR 2</text><line x1="440" y1="70" x2="500" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="500,70 490,65 490,75" fill="hsl(217 32% 30%)"/><rect x="500" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="580" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">ACCESS</text></svg>` },
       artifact: {
         caption: "AD password policy + MFA coverage export",
         type: "table",
@@ -228,6 +441,28 @@ SEC_LEVELS.push({
     {
       id: "federation", title: "SSO & federation: SAML, OAuth, OIDC", mins: 7,
       intro: `<p>OAuth 2.0 is delegated authorization (access tokens); OIDC layers identity on top (ID tokens); SAML is the XML predecessor doing the same job. The security work is validation: signature, issuer, audience, expiry — every field, on every request, server-side.</p>`,
+      explain: `<div class="explain">
+        <h4>What each protocol is</h4>
+        <p>OAuth 2.0 delegates authorization: a user or client grants an application scoped access to an API via access tokens, without sharing passwords. OIDC layers authentication on top: the ID token, a signed JWT, says who the user is. SAML is the XML predecessor used widely in enterprise SSO; SAML assertions and OIDC ID tokens do the same job in different formats. Login ("sign in with SSO") means OIDC or SAML; API access means OAuth.</p>
+        <h4>Grant types</h4>
+        <ul>
+        <li>Authorization code plus PKCE: the standard for web and mobile/SPA clients. PKCE adds a code verifier so an intercepted authorization code is useless without it; mandatory for public clients with no secret.</li>
+        <li>Client credentials: service-to-service access with no user involved.</li>
+        <li>Implicit and resource-owner-password grants: deprecated. Implicit exposes tokens in the URL fragment; avoid both in new builds.</li>
+        <li>Refresh tokens: long-lived, stored securely, rotated on use where supported.</li>
+        </ul>
+        <h4>Validation, every request</h4>
+        <p>Verify the signature against the issuer's JWKS, then check <code>iss</code> matches the configured IdP, <code>aud</code> matches your client, and <code>exp</code> has not passed, plus <code>nonce</code> where the flow uses one. Every field, server-side, every time. <code>aud</code> is what stops a token minted for another service from being replayed into yours; claims like <code>groups</code> drive authorization only after all checks pass.</p>
+        <h4>Mistakes and exam traps</h4>
+        <ul>
+        <li>Algorithm confusion: accepting <code>alg:none</code> or trusting the token's own header algorithm. Pin the configured algorithm server-side.</li>
+        <li>Valid signature, wrong issuer or audience: still reject. Those fields route the token; a foreign token is foreign even when correctly signed.</li>
+        <li><code>redirect_uri</code> must be an exact, pre-registered allowlist per client; sloppy matching leaks codes and tokens through open redirects.</li>
+        <li>Extending <code>exp</code> client-side or re-signing tokens in the app: lifetimes belong to the validation layer and the refresh flow.</li>
+        </ul>
+      <p>SAML specifics worth knowing: assertions are signed XML; validate the signature over the assertion itself, check the NotOnOrAfter window, the recipient and the audience restrictions, and stay alert to XML signature wrapping, where an attacker repositions a legitimate signature around an assertion of their own making.</p>
+      </div>`,
+      simple: { title: "Identity broker", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="140" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">APP</text><line x1="220" y1="70" x2="280" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="280,70 270,65 270,75" fill="hsl(217 32% 30%)"/><rect x="280" y="35" width="160" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="74" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">IDP</text><line x1="440" y1="70" x2="500" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="500,70 490,65 490,75" fill="hsl(217 32% 30%)"/><rect x="500" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="580" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">TOKEN</text></svg>` },
       artifact: {
         caption: "decoded OIDC ID token (payload)",
         type: "code",
@@ -246,6 +481,28 @@ SEC_LEVELS.push({
     {
       id: "leastpriv", title: "RBAC, least privilege & access reviews", mins: 6,
       intro: `<p>Least privilege means every identity holds the minimum permissions for its current task — and nothing accumulates after the task ends. RBAC groups permissions into roles; access reviews are the enforcement mechanism that removes grants which outlived their purpose.</p>`,
+      explain: `<div class="explain">
+        <h4>The principle</h4>
+        <p>Least privilege: every identity, whether user, service or workload, holds the minimum permissions needed for its current task, and nothing survives after the task ends. Default deny, explicit grants. RBAC implements it at scale by bundling permissions into roles; identities inherit from roles instead of collecting individual grants, which makes review and revocation tractable. ABAC adds attributes (department, environment, time) for the cases roles express poorly.</p>
+        <h4>How over-privilege accumulates</h4>
+        <p>Creep is gradual: temporary projects become permanent, movers keep old-team rights alongside new ones, and "just make it admin" shortcuts ship to production. The countermeasures are process, not technology: joiner-mover-leaver driven provisioning, and scheduled access reviews where a manager confirms or revokes each grant. Reviews exist to delete things; a review nobody acts on is calendar theater.</p>
+        <h4>Reading a policy for excess</h4>
+        <ul>
+        <li>Wildcard resources (<code>"*"</code>) make every scoping statement decorative. Name the specific ARNs.</li>
+        <li>Power actions in service roles: <code>iam:PassRole</code> lets a workload adopt any role's permissions, which is privilege escalation in one API call; <code>iam:CreateRole</code> compounds it.</li>
+        <li>Read-only is not safe by definition: reading secrets stores, snapshots and instance metadata is a lateral-movement jackpot.</li>
+        <li>Separation of duties: no single identity should build, approve and deploy the same change.</li>
+        </ul>
+        <h4>Mistakes and exam traps</h4>
+        <ul>
+        <li>One god-role for convenience. Split by function (deploy, read-only, incident) and scope by resource.</li>
+        <li>Know which layer caps which principal: role policies grant, permissions boundaries and SCPs cap.</li>
+        <li>Exam trap: the fix for engineers holding both dev-ro and dev-rw is role redesign (write implies read) plus reconciliation, not deleting a group or documenting exceptions.</li>
+        <li>Service accounts deserve the same reviews as humans; in practice they are usually worse.</li>
+        </ul>
+      <p>Temporary elevation is the pressure valve that keeps least privilege livable: just-in-time access with approval and automatic expiry gives engineers what a task needs without a permanent grant. Where the platform supports it, prefer conditional or attribute-based rules (managed device, known location, right role) over static membership, and review what those conditions actually verify, because a condition nobody tested is a grant nobody meant to give.</p>
+      </div>`,
+      simple: { title: "Least privilege", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="140" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">USER</text><line x1="220" y1="70" x2="280" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="280,70 270,65 270,75" fill="hsl(217 32% 30%)"/><rect x="280" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="360" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">ROLE</text><line x1="440" y1="70" x2="500" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="500,70 490,65 490,75" fill="hsl(217 32% 30%)"/><rect x="500" y="35" width="160" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="580" y="74" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">MIN GRANT</text></svg>` },
       artifact: {
         caption: "aws iam get-role-policy ci-deploy (excerpt)",
         type: "policy",
@@ -263,6 +520,26 @@ SEC_LEVELS.push({
     {
       id: "lifecycle", title: "Account lifecycle & provisioning", mins: 6,
       intro: `<p>Accounts follow joiner-mover-leaver. Provisioning should be driven from one source of truth (HR) through automated sync — SCIM, directory connectors — with de-provisioning wired to the termination event, because orphaned accounts are the control that fails silently.</p>`,
+      explain: `<div class="explain">
+        <h4>Joiner, mover, leaver</h4>
+        <p>Every account travels three transitions. Joiner: provision from a role template on hire. Mover: reconcile, granting the new role and removing the old one in the same change. Leaver: disable and revoke on the termination event, same day. The control that fails silently is the last one: nothing breaks when an orphaned account stays active, which is exactly why every audit finds orphaned accounts.</p>
+        <h4>Provisioning architecture</h4>
+        <p>Drive identity from one source of truth, the HR system, through automated sync: SCIM to the IdP and SaaS applications, directory connectors for AD and LDAP. Event-driven beats batch: a nightly CSV import still leaves leavers with days of access, while a termination event triggers same-day disablement, with an alert when the sync itself fails. Manual ticket flows depend on memory and are where the gaps hide.</p>
+        <h4>The special accounts</h4>
+        <ul>
+        <li>Service accounts: no MFA by nature, passwords rarely rotated, interactive logon rights sprawling. Prefer workload identities (keys, certificates, managed identities) with scoped rights and no interactive logon.</li>
+        <li>Break-glass administrators: enabled, monitored, credentials rotated after every use, alerting on login, and a test login at least annually. A disabled or unmonitored break-glass account is an outage risk or a silent backdoor.</li>
+        <li>Shared accounts: attribution dies with them. Eliminate them or bind them to individual credentials behind the scenes.</li>
+        </ul>
+        <h4>Mistakes and exam traps</h4>
+        <ul>
+        <li>Disabling instead of deleting is acceptable, but verify group memberships, tokens and API keys, which outlive the account status flag.</li>
+        <li>Movers are forgotten leavers-in-waiting: reconcile at every role change, as the artifact's stale finance-ro membership shows.</li>
+        <li>Exam trap: proof of orphaning is post-termination activity with active status, not the DN path or a missing group.</li>
+        </ul>
+      <p>Metrics make the process visible: track time-to-disable after termination (target: same day), count accounts still active thirty days post-termination (target: zero), and review the service-account inventory quarterly with named owners. An account without an owner is an orphan in waiting, whatever its status flag currently says.</p>
+      </div>`,
+      simple: { title: "Hire to exit", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="140" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">JOINER</text><line x1="220" y1="70" x2="280" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="280,70 270,65 270,75" fill="hsl(217 32% 30%)"/><rect x="280" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="360" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">MOVER</text><line x1="440" y1="70" x2="500" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="500,70 490,65 490,75" fill="hsl(217 32% 30%)"/><rect x="500" y="35" width="160" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="580" y="74" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">LEAVER</text></svg>` },
       artifact: {
         caption: "ldapsearch ou=people (excerpt)",
         type: "table",
@@ -300,6 +577,26 @@ SEC_LEVELS.push({
     {
       id: "malware", title: "Malware taxonomy", mins: 6,
       intro: `<p>Classify malware by behavior, not filename: trojans masquerade as useful software, worms self-propagate, ransomware encrypts and extorts, RATs give interactive control, loaders fetch stages. Modern intrusions blend all of it with living-off-the-land binaries to stay quiet.</p>`,
+      explain: `<div class="explain">
+        <h4>Classify by behavior</h4>
+        <p>Malware classes are defined by what the code does, not its filename. Trojan: masquerades as legitimate software to get itself executed. Virus: attaches to host files. Worm: self-propagates across networks with no user action; twelve more hosts infected within the hour is the worm signature. RAT: interactive remote control for an operator. Ransomware: encrypts and extorts. Loader or dropper: fetches and installs the next stage. Rootkit: hides below the OS. Botnet: enrolled nodes awaiting commands. Modern intrusions blend several at once.</p>
+        <h4>The early kill chain</h4>
+        <p>A typical chain: a phish or malicious download delivers a dropper; the dropper writes a payload to a user-writable path, often borrowing a system name (<code>svchost32.exe</code> in <code>AppData</code>, or a double extension like <code>invoice.pdf.exe</code>); persistence is established through Run keys, services, scheduled tasks or WMI subscriptions; C2 beacons out, commonly over 443; then reconnaissance and lateral movement. Each step leaves telemetry, and Sysmon process, network and registry events line up into that story.</p>
+        <h4>Living off the land</h4>
+        <ul>
+        <li>Attackers run signed, trusted binaries, <code>powershell.exe</code>, <code>certutil.exe</code>, <code>wmic.exe</code>, <code>rundll32.exe</code>, instead of dropping custom tools: fewer artifacts, indistinguishable from admin work.</li>
+        <li>Classic patterns: encoded command lines (<code>-enc</code>), downloads via <code>certutil -urlcache</code>, script delivery through <code>mshta</code>.</li>
+        <li>Countermeasure: baseline what normal administration looks like per host role, then alert on deviation.</li>
+        </ul>
+        <h4>Mistakes and exam traps</h4>
+        <ul>
+        <li>Killing the process without removing persistence: it returns at next logon, as the artifact's Run key shows. Remove the mechanism, not just the binary.</li>
+        <li>Trusting names: <code>svchost.exe</code> belongs in <code>System32</code>; the same name in <code>AppData</code> is impersonation.</li>
+        <li>Reimaging before chain analysis destroys the evidence needed to find patient zero and the entry vector.</li>
+        </ul>
+      <p>Other persistence locations worth sweeping: scheduled tasks, services, WMI event subscriptions, startup folders, and abuse of office templates or browser extensions. When validating a cleanup, reboot the host and confirm none of those locations still reference the removed binary before declaring it clean, because a single surviving mechanism brings the whole chain back.</p>
+      </div>`,
+      simple: { title: "Kill chain", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="140" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">DROPPER</text><line x1="220" y1="70" x2="280" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="280,70 270,65 270,75" fill="hsl(217 32% 30%)"/><rect x="280" y="35" width="160" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="74" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">PERSIST</text><line x1="440" y1="70" x2="500" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="500,70 490,65 490,75" fill="hsl(217 32% 30%)"/><rect x="500" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="580" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">C2</text></svg>` },
       artifact: {
         caption: "Sysmon excerpt, host WS-4412 (UTC)",
         type: "log",
@@ -318,6 +615,27 @@ SEC_LEVELS.push({
     {
       id: "phishing", title: "Phishing & social engineering", mins: 6,
       intro: `<p>Phishing is pretext engineering at scale; spear-phishing adds research; BEC skips links entirely and asks for a wire or W-2s from a trusted-looking executive. Authentication headers — SPF, DKIM, DMARC — tell you whether the sender's infrastructure story holds.</p>`,
+      explain: `<div class="explain">
+        <h4>The spectrum of social engineering</h4>
+        <p>Mass phishing: a broad lure with a credential page or malicious attachment. Spear-phishing: researched and personalized, aimed at one person. Whaling: executives as targets. BEC: no link at all, a plausible message from a "CEO" or a vendor requesting a wire or W-2s; because it abuses process trust, it can pass every technical check. Vishing and smishing move the lure to phone calls and SMS. The common engine is urgency, plus authority, plus a plausible pretext.</p>
+        <h4>Authentication headers</h4>
+        <p>SPF publishes which IPs may send for a domain. DKIM signs the message so content and sender domain are verifiable. DMARC aligns the visible From domain with those checks and sets policy: <code>p=none</code> (log only), <code>p=quarantine</code>, or <code>p=reject</code>. Authentication proves the domain authorized the sender; it says nothing about whether the request inside is legitimate. BEC rides legitimate, authenticated mail.</p>
+        <h4>Tells worth teaching users</h4>
+        <ul>
+        <li>Reply-To on a different domain than the visible sender: the harvest-and-reply pattern.</li>
+        <li>False urgency and deadlines, unusual payment channels, and last-minute bank-detail changes.</li>
+        <li>Lookalike domains (rn for m, hyphenated additions), short links hiding destinations, and freshly issued TLS certificates on the landing page.</li>
+        </ul>
+        <h4>Mistakes and exam traps</h4>
+        <ul>
+        <li>Trusting a passing SPF as legitimacy: it authenticates infrastructure, not intent.</li>
+        <li><code>p=none</code> comfort: failures are logged, not blocked, so the message lands anyway.</li>
+        <li>After a credential phish: reset the password, revoke sessions and tokens, and check MFA re-enrollment and mailbox forwarding. Forwarding rules are the persistence that outlives a password reset.</li>
+        <li>Exam trap: the control that catches bank-detail-change BEC is out-of-band verification via a previously known number, not stricter headers.</li>
+        </ul>
+      <p>Program side: report buttons that feed the SOC cut minutes off detection, and simulated phishing with coaching measurably lowers click rates, though it never reaches zero and is a hedge, not a control you can certify. DMARC rollout itself is staged: publish p=none with reporting, read the aggregate reports for legitimate third-party senders, bring them into alignment, then move to quarantine and finally reject.</p>
+      </div>`,
+      simple: { title: "Sender auth", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="140" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">EMAIL</text><line x1="220" y1="70" x2="280" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="280,70 270,65 270,75" fill="hsl(217 32% 30%)"/><rect x="280" y="35" width="160" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="74" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">DMARC</text><line x1="440" y1="70" x2="500" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="500,70 490,65 490,75" fill="hsl(217 32% 30%)"/><rect x="500" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="580" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">INBOX</text></svg>` },
       artifact: {
         caption: "suspicious message: auth results + headers",
         type: "log",
@@ -335,6 +653,27 @@ SEC_LEVELS.push({
     {
       id: "ransomware", title: "Ransomware & extortion economics", mins: 6,
       intro: `<p>Modern ransomware is a business: gain access (often bought from an access broker), escalate, steal data, then encrypt and double-extort — pay, or we publish. Defenses that change the economics: tested offline backups, contained blast radius, and closing the initial-access vector.</p>`,
+      explain: `<div class="explain">
+        <h4>The extortion kill chain</h4>
+        <p>Modern ransomware is an industry. Access brokers sell footholds (phished credentials, unpatched VPN CVEs); operators recon, escalate to domain admin and map the backups; data is exfiltrated to a leak site as leverage; shadow copies and backup catalogs are deleted (<code>vssadmin delete shadows /all</code>, <code>wbadmin delete catalog</code>); then encryption runs, a ransom note sets a deadline, and double extortion applies: pay, or we publish. Every phase is a defensive opportunity; the earlier the chain is broken, the cheaper the incident.</p>
+        <h4>Backups that survive</h4>
+        <p>The 3-2-1-1-0 rule: three copies, two different media, one off-site, one offline or immutable, zero errors in verified restore tests. Isolation is the point. An attacker holding domain admin reaches anything the domain can authenticate to, including domain-joined NAS devices with cached credentials. Offline or immutable copies under separate credentials, plus scheduled restore drills, are what turn "we have backups" into "we can recover".</p>
+        <h4>Response order</h4>
+        <ul>
+        <li>Contain first: isolate segments, disable compromised accounts, preserve evidence including the ransom note and event logs.</li>
+        <li>Never restore in place while the attacker may hold standing access. Rebuild clean, rotate credentials including <code>krbtgt</code> twice, verify backup integrity, then restore.</li>
+        <li>Paying is a business decision with no guarantee: data may be incomplete or resold, leak-site claims must be verified, and reporting obligations still apply.</li>
+        </ul>
+        <h4>Mistakes and exam traps</h4>
+        <ul>
+        <li>Backups on the same domain with cached credentials: re-encryption is one credential away.</li>
+        <li>Relying on Volume Shadow Copies alone: operators delete them first, and the artifact's event log proves it.</li>
+        <li>Exam trap: exfiltration-before-encryption means restoring does not end the leverage; stolen data is the second hostage.</li>
+        <li>Root cause unpatched: an unpatched VPN concentrator without MFA is the recurrence story.</li>
+        </ul>
+      <p>Detection before encryption: mass file-modification events, shadow-copy deletion commands and unusual SMB egress are early, loud signals. A detection that fires at encryption has already lost; tuning coverage for the preparation phase, while the operator is still quiet, is where ransomware incidents are actually won.</p>
+      </div>`,
+      simple: { title: "3-2-1-1-0", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="140" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">COPIES</text><line x1="220" y1="70" x2="280" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="280,70 270,65 270,75" fill="hsl(217 32% 30%)"/><rect x="280" y="35" width="160" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="74" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">OFFLINE</text><line x1="440" y1="70" x2="500" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="500,70 490,65 490,75" fill="hsl(217 32% 30%)"/><rect x="500" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="580" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">TESTED</text></svg>` },
       artifact: {
         caption: "fileserver S:/ evidence at discovery",
         type: "log",
@@ -352,6 +691,27 @@ SEC_LEVELS.push({
     {
       id: "ddos", title: "DoS, DDoS & availability attacks", mins: 6,
       intro: `<p>Availability attacks exhaust a resource — bandwidth, connection tables, CPU — from one host (DoS) or many (DDoS). Reflection and amplification rent third parties to multiply traffic. Mitigation is architectural: absorb (anycast, scrubbing), filter (rate limits), and keep state minimal (SYN cookies).</p>`,
+      explain: `<div class="explain">
+        <h4>What availability attacks exhaust</h4>
+        <p>Denial of service consumes a finite resource: bandwidth (volumetric floods), connection state (SYN floods fill the half-open table), or CPU and application logic (slowloris, expensive search queries). One host is DoS; many coordinated hosts are DDoS. The attacker's economics favor asymmetry: rent more traffic than the victim can absorb, for less than the victim's defense costs.</p>
+        <h4>Amplification and reflection</h4>
+        <p>With UDP-based services such as DNS, NTP and memcached, an attacker spoofs the victim's address as the source and sends small queries to many open servers, which reply to the victim with responses far larger than the queries. DNS amplification can multiply traffic dozens of times, so the botnet's output is multiplied through third parties. Countermeasures: egress anti-spoofing (BCP 38) breaks the spoofing, response-rate limiting on resolvers shrinks the multiplier, and closing open resolvers removes the reflectors.</p>
+        <h4>Mitigation architecture</h4>
+        <ul>
+        <li>Absorb: anycast spreads the flood across many sites, and upstream scrubbing centers clean traffic before it reaches the origin.</li>
+        <li>Filter: rate limits, geoblocking and per-source limits; CDN and WAF services front the origin.</li>
+        <li>Stay stateless where possible: SYN cookies answer handshakes without per-connection state, defending the half-open table.</li>
+        <li>Blackholing: the ISP drops all traffic to the target. The attack stops because everything stops; a blunt availability trade and a last resort.</li>
+        </ul>
+        <h4>Mistakes and exam traps</h4>
+        <ul>
+        <li>Buying bandwidth alone: volumetric attacks scale past single-site capacity. Absorption is architectural.</li>
+        <li>Aggressive geoblocking that blocks real customers. Measure before you block.</li>
+        <li>Exam trap: conntrack <code>SYN_SENT</code> near the table limit with <code>SYN cookies: on</code> means the state table is what breaks, and the countermeasure is already active.</li>
+        </ul>
+      <p>Attack-pattern notes: application-layer floods are cheap and target logic, such as login endpoints, search and expensive queries, so rate-limit by session and validate at the application tier, not just at the edge. Keep a runbook with the upstream provider's scrubbing activation path and current contacts, because activating it mid-incident is the wrong moment to discover the portal credentials belong to someone who left.</p>
+      </div>`,
+      simple: { title: "Absorb upstream", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="140" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">FLOOD</text><line x1="220" y1="70" x2="280" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="280,70 270,65 270,75" fill="hsl(217 32% 30%)"/><rect x="280" y="35" width="160" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="74" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">SCRUB</text><line x1="440" y1="70" x2="500" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="500,70 490,65 490,75" fill="hsl(217 32% 30%)"/><rect x="500" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="580" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">ORIGIN</text></svg>` },
       artifact: {
         caption: "edge: netflow + conntrack during incident",
         type: "table",
@@ -389,6 +749,27 @@ SEC_LEVELS.push({
     {
       id: "siem", title: "Logging & SIEM fundamentals", mins: 6,
       intro: `<p>A SIEM centralizes logs, normalizes them to shared fields, correlates events across sources and retains them for investigation. Its value is bounded by coverage and clock sync — an unparsed or unsynchronized source is invisible to detection no matter how loud the console is.</p>`,
+      explain: `<div class="explain">
+        <h4>What a SIEM actually does</h4>
+        <p>Four jobs: centralize logs from endpoints, network, cloud and identity; normalize them to shared fields (host, user, process, action) so queries work across vendors; correlate events across sources and time into detections; retain data for investigation and compliance. The console is the smallest part. Coverage and data quality are the product.</p>
+        <h4>Coverage and clock discipline</h4>
+        <p>Detections are only as good as the sources feeding them. Priority order by signal: identity events (logons, MFA changes, privilege grants), endpoint process and file telemetry, perimeter and proxy logs, then cloud audit trails. Every source needs NTP-synchronized clocks: a firewall logging twenty minutes behind endpoints silently breaks time-window correlation rules, like a seven-second process-to-C2 pairing, and corrupts timelines. Unparsed sources are invisible no matter how loud the console is, so parse coverage belongs in monitoring.</p>
+        <h4>From logs to detection</h4>
+        <ul>
+        <li>Correlation example: encoded PowerShell (<code>-enc</code>), a network logon, and an outbound flow to a suspicious IP, one host, seconds apart. No single log tells that story.</li>
+        <li>Retention: hot and searchable for 30 to 90 days, cold for a year or more; investigations reach back further than you expect.</li>
+        <li>Detection engineering is iterative: ship rules, measure precision, tune, and document every suppression decision.</li>
+        </ul>
+        <h4>Mistakes and exam traps</h4>
+        <ul>
+        <li>The ingest-everything SIEM that becomes shelfware: value is correlated detections, not terabytes stored.</li>
+        <li>Missing server-side EDR and file-object access auditing (event 4663): exactly the events ransomware announces itself with.</li>
+        <li>Trusting vendor content untuned: default rules match generic environments, not your estate.</li>
+        <li>Exam trap: decode encoded command lines. <code>-enc</code> hides intent from casual review; it does not disable logging.</li>
+        </ul>
+      <p>Cost and signal trade-off: not every source deserves hot retention, and ingestion pricing drives architecture, so tier deliberately (identity and endpoint hot, everything else warm or cold) rather than uniformly. Health-monitor the pipeline itself: source last-event timestamps, parse-failure rates and collector heartbeats belong on a dashboard, because a silently stopped collector looks exactly like a quiet network until you need the logs.</p>
+      </div>`,
+      simple: { title: "Correlate sources", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="140" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">LOGS</text><line x1="220" y1="70" x2="280" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="280,70 270,65 270,75" fill="hsl(217 32% 30%)"/><rect x="280" y="35" width="160" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="74" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">SIEM</text><line x1="440" y1="70" x2="500" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="500,70 490,65 490,75" fill="hsl(217 32% 30%)"/><rect x="500" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="580" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">ALERT</text></svg>` },
       artifact: {
         caption: "pipeline overview + correlated event view",
         type: "log",
@@ -407,6 +788,27 @@ SEC_LEVELS.push({
     {
       id: "triage", title: "Detection, triage & the SOC model", mins: 6,
       intro: `<p>Triage decides, with evidence, what deserves analyst hours now. Priority comes from impact and confidence — not from how loud the alert is. Alert quality is tuned over time; dismissing without documenting just re-runs the same queue tomorrow.</p>`,
+      explain: `<div class="explain">
+        <h4>The triage decision</h4>
+        <p>Triage answers one question with evidence: what deserves analyst hours now? Priority is impact times confidence. Impact: what could this compromise touch? A domain controller credential dump outranks adware on one workstation. Confidence: how likely is the alert true? Behavioral EDR detections carry more weight than threshold spikes. Loud is not severe; the queue is ranked, not read top-to-bottom by arrival time.</p>
+        <h4>Verification against ground truth</h4>
+        <p>Identity alerts illustrate the discipline. Impossible travel fires routinely on VPN egress geography: a Dublin login eight minutes after Brasília may be a concentrator artifact, not an intrusion. The one-minute check: VPN gateway egress and geo data, recent user activity, device posture. Endpoint alerts: confirm on the host before escalating. Act on verified signal; wrongly disabling an executive account is its own incident.</p>
+        <h4>Managing the queue over time</h4>
+        <ul>
+        <li>Document every closure with a reason: closed-FP, benign-true, remediated. Undocumented closures re-run tomorrow.</li>
+        <li>Tune noisy rules: auto-close known-harmless variants and alert only on execution or persistence, reducing noise while keeping signal. Blanket suppression trades away coverage.</li>
+        <li>Watch alert fatigue: rising MTTA and stale queues are the leading indicator of missed incidents.</li>
+        </ul>
+        <h4>Mistakes and exam traps</h4>
+        <ul>
+        <li>Severity inflation: raising a noisy alert's priority to get it noticed corrupts the ranking everyone relies on.</li>
+        <li>Working the queue in arrival order instead of priority order.</li>
+        <li>Exam trap: identity alerts are plausible but checkable. Verify the geography against VPN telemetry before acting on the account.</li>
+        <li>Re-closing a documented false positive without tuning its rule is how queues rot.</li>
+        </ul>
+      <p>The SOC model around triage: tier 1 works the queue with runbooks and escalates on evidence, tier 2 investigates, tier 3 hunts and engineers detections, and follow-the-sun shifts hand over open cases with written context. Metrics close the loop: trace escalations that turn out false back to the rule that produced them, because every wasted escalation is a tuning signal you already paid for. Rotating engineers through triage keeps detection authors honest about what their rules feel like at 03:00.</p>
+      </div>`,
+      simple: { title: "Impact ranking", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="140" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">ALERTS</text><line x1="220" y1="70" x2="280" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="280,70 270,65 270,75" fill="hsl(217 32% 30%)"/><rect x="280" y="35" width="160" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="74" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">RANK</text><line x1="440" y1="70" x2="500" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="500,70 490,65 490,75" fill="hsl(217 32% 30%)"/><rect x="500" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="580" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">WORK TOP</text></svg>` },
       artifact: {
         caption: "SOC queue snapshot, 09:00",
         type: "table",
@@ -424,6 +826,25 @@ SEC_LEVELS.push({
     {
       id: "ir", title: "Incident response lifecycle (NIST 800-61)", mins: 7,
       intro: `<p>NIST 800-61 defines four phases: preparation; detection &amp; analysis; containment, eradication &amp; recovery; post-incident activity. The loop closes — every lesson feeds preparation. Under pressure, the hard parts are sequencing and evidence handling, not the diagram.</p>`,
+      explain: `<div class="explain">
+        <h4>The lifecycle, phase by phase</h4>
+        <p>NIST 800-61 defines four phases; the six-step teaching model (PICERL) splits them further. Both describe the same loop. Preparation: playbooks, contacts, logging baselines, tooling and training, everything done before the pager fires. Identification (detection and analysis): the alert, then scoping, how many hosts, which accounts, and severity assignment backed by evidence. Containment: stop the bleeding, isolate hosts, disable accounts, revoke sessions, choosing short-term and long-term measures that preserve evidence and business function. Eradication: remove the foothold, including malware, persistence mechanisms and rogue accounts, and fix the vulnerability that let them in. Recovery: restore from known-good, reimaged systems and verified backups, monitor for re-infection, and return to normal operations in stages. Lessons learned: the post-incident review within weeks, feeding concrete actions such as patches, new detections and playbook changes back into preparation.</p>
+        <h4>Sequencing under pressure</h4>
+        <p>Contain before you clean: eradication without revoking standing access invites re-entry. Preserve volatile evidence first, following the order of volatility: memory and network state before disk, since powering a host off destroys process lists and connections. Run containment in parallel with analysis rather than waiting for certainty; delay deepens attacker persistence, while isolation preserves evidence anyway.</p>
+        <h4>What makes incidents fail</h4>
+        <ul>
+        <li>No tested playbooks: the first run happens live, on the worst day.</li>
+        <li>Evidence handled informally: chain of custody matters when legal, regulators or insurers get involved.</li>
+        <li>Reviews that die in appendices: lessons must land in preparation, as patches, detections and training, before the next incident.</li>
+        </ul>
+        <h4>Exam traps</h4>
+        <ul>
+        <li>Reimaging before containment or evidence capture destroys both.</li>
+        <li>Freezing evidence by powering off loses volatile data. Capture RAM first, then image the disk.</li>
+        </ul>
+      <p>Preparation specifics that pay off: out-of-band communication channels (an incident that involves your identity provider also locks you out of your chat), current contact lists including legal and insurance, pre-approved retainer language with an incident response firm, and tabletop exercises twice a year that walk a realistic scenario end to end. None of it is glamorous; all of it is what separates a two-hour containment from a two-week outage.</p>
+      </div>`,
+      simple: { title: "Respond in order", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="140" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">PREPARE</text><line x1="220" y1="70" x2="280" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="280,70 270,65 270,75" fill="hsl(217 32% 30%)"/><rect x="280" y="35" width="160" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="74" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">CONTAIN</text><line x1="440" y1="70" x2="500" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="500,70 490,65 490,75" fill="hsl(217 32% 30%)"/><rect x="500" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="580" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">LEARN</text></svg>` },
       artifact: {
         caption: "INC-2026-1121 mapped to NIST phases",
         type: "table",
@@ -442,6 +863,27 @@ SEC_LEVELS.push({
     {
       id: "soar", title: "Playbooks, SOAR & metrics", mins: 6,
       intro: `<p>SOAR executes playbook steps mechanically — enrichment, containment, ticketing — so analysts spend judgment on judgment calls. Metrics keep the program honest: MTTA/MTTR for speed, precision for alert quality. Automating the wrong step just scales the wrong behavior.</p>`,
+      explain: `<div class="explain">
+        <h4>What SOAR is</h4>
+        <p>SOAR platforms connect tools, including SIEM, EDR, mail, ticketing and firewalls, and execute playbooks: deterministic, versioned sequences of enrichment, decision and response steps. The value is focus. Machines do the mechanical parts (pull IOCs, query VirusTotal, check proxy logs, purge a message from mailboxes, open tickets) so analysts spend judgment on judgment calls. A playbook is codified institutional memory: the response a good analyst would run, executable at 03:00 without one.</p>
+        <h4>What to automate, what to gate</h4>
+        <p>Automate reversible, read-only lookups freely; enrichment damages nothing. Gate actions by blast radius: purging one reported message is safe, while mass-purging across mailboxes needs stronger evidence, which is why the artifact's playbook gates auto-purge on more than five recipients. Isolating a workstation can auto-run; isolating a production build server mid-deploy deserves human approval. Scope automation authority by asset criticality: auto-isolate workstations, require approval for servers and production roles.</p>
+        <h4>Metrics that keep it honest</h4>
+        <ul>
+        <li>MTTA: time from alert to first analyst action; the artifact targets five minutes.</li>
+        <li>MTTR: containment complete. Speed without root-cause closure doubles recurrence, so pair it with closure metrics.</li>
+        <li>Precision: true positives over total alerts, keeping tuning pressure on detections as volume grows.</li>
+        </ul>
+        <h4>Mistakes and exam traps</h4>
+        <ul>
+        <li>Automating the wrong step scales the wrong behavior: a false-positive beacon detection auto-isolating a build server mid-deploy is a self-inflicted outage.</li>
+        <li>Suppress-all rules instead of tuning: coverage quietly dies.</li>
+        <li>Declaring success on improving MTTR alone while recurrence climbs.</li>
+        <li>Human gates belong on mass or irreversible actions, not on ticket creation or IOC extraction.</li>
+        </ul>
+      <p>Build discipline: version playbooks in source control, test them against recorded incidents before enabling, and ship a dry-run mode so new logic is observed without acting. Every automated action should log what it did, which rule triggered it, and how to reverse it with one documented command. Review automation changes with production-code rigor, because in a mature SOC the playbooks are production code and fail in production the same way.</p>
+      </div>`,
+      simple: { title: "Playbook steps", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="140" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">ALERT</text><line x1="220" y1="70" x2="280" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="280,70 270,65 270,75" fill="hsl(217 32% 30%)"/><rect x="280" y="35" width="160" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="74" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">PLAYBOOK</text><line x1="440" y1="70" x2="500" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="500,70 490,65 490,75" fill="hsl(217 32% 30%)"/><rect x="500" y="35" width="160" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="580" y="74" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">ACTION</text></svg>` },
       artifact: {
         caption: "playbook: phish-report-triage.yaml",
         type: "policy",

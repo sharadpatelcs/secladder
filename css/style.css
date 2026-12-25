@@ -176,7 +176,13 @@ em{font-style:normal;color:var(--accent)}
 .diagram{border:1px solid var(--border);border-radius:var(--radius);margin:20px 0;background:var(--card);overflow:hidden}
 .diagram .dg-title{font-family:var(--mono);font-size:.64rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:8px 14px;border-bottom:1px solid var(--border)}
 .diagram svg{display:block;width:100%;height:auto}
+.diagram.simple{background:hsl(220 14% 7%)}
+.diagram.simple svg{max-height:220px;margin:0 auto;padding:10px 0}
 
+.lesson .explain h4{margin:20px 0 8px}
+.lesson .explain p{margin-bottom:10px}
+.lesson .explain ul{margin:0 0 12px 20px}
+.lesson .explain li{margin-bottom:5px}
 .recall{
   border:1px dashed var(--border-hi);border-radius:var(--radius);padding:14px 16px;margin:20px 0;
   font-family:var(--mono);font-size:.78rem;line-height:1.7;color:var(--muted);
