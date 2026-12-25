@@ -1,30 +1,24 @@
-# 🧗 SecLadder — Climb Cybersecurity, One Rung at a Time
+# sec.ladder
 
-A free, gamified cybersecurity learning app. **Beginner to expert**, 19 modules, 78 lessons, 329 quiz questions — fully client-side, no accounts, no tracking. Progress is saved in your browser.
+Practice-first security curriculum. Every lesson anchors on a real artifact — an auth.log entry, an IAM policy, a packet capture, a vulnerable function — then checks whether you can read it.
 
 **Live: https://sharadpatelcs.github.io/secladder/**
 
-## What's inside
+## Format
 
-| Level | Track | Modules |
-|---|---|---|
-| 1 · Foundations (Beginner) | Security Fundamentals · Networking · Linux & OS · Crypto Basics | 4 |
-| 2 · Core Security (Intermediate) | Network Defense · Web/AppSec · IAM · Threats & Malware · SecOps & IR | 5 |
-| 3 · Advanced | Offensive Security · Digital Forensics · Cloud Security · Threat Intel & Hunting · Advanced Crypto & PKI | 5 |
-| 4 · Expert | GRC & Compliance · Security Architecture & Zero Trust · RE & Exploit Dev · Emerging Frontiers (AI/OT/Supply Chain) · Career Playbook | 5 |
+- 4 tracks: Foundations (Beginner) → Core Security (Intermediate) → Advanced → Expert
+- 19 modules, each stating the exact skill practiced (e.g. "Read a Linux auth.log entry to distinguish brute force from credential stuffing")
+- 78 lessons: short concept intro + a real artifact (log / policy / pcap / code / terminal output) + notes + hand-drawn diagram + 3-question knowledge check
+- 19 module assessments, pass at 4/5
+- Full-text search across every lesson
 
-## Features
+## Design
 
-- **Progressive structure** — levels → modules → lessons, each ending with a knowledge check (instant feedback + explanations)
-- **Module Challenges** — 5-question boss quiz per module, pass to complete
-- **Jump to any topic** — full-text search across all 78 lessons (`xss`, `firewall`, `forensics`, `zero trust`…)
-- **Gamification** — XP, 9 ranks (Novice → Grandmaster), daily streak, 14 achievement badges, confetti
-- **Retention aids** — 🧠 quick-recall cards, "in the wild" real-world incident callouts, mnemonics
-- **Private by design** — 100% static, no backend; progress in `localStorage`, resettable anytime
+Flat 1px-border surfaces on near-black, one green accent, Inter for prose, JetBrains Mono for labels, logs and code. No gradients, no emoji, no gamified chrome — the header shows lessons completed and nothing else.
 
-## Tech
+## Stack
 
-Vanilla HTML/CSS/JS, hash-based SPA routing, zero dependencies, zero build step. Deployed on GitHub Pages from `main`.
+Vanilla HTML/CSS/JS. Hash routing. Zero dependencies, zero build step. Progress in `localStorage`, nothing leaves the browser.
 
 ## Run locally
 

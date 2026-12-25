@@ -3,34 +3,31 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SecLadder — Climb Cybersecurity, One Rung at a Time</title>
-<meta name="description" content="A gamified cybersecurity academy: beginner to expert, 19 modules, 78 lessons, 329 quiz questions. Free, private, in your browser.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+<title>SecLadder — Hands-on security fundamentals</title>
+<meta name="description" content="Practice-first security curriculum: read real logs, policies, packet captures and code. 19 modules from networking basics to zero trust. Free, private, no account.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0a0a'/%3E%3Cpath d='M8 24h16M11 19h10M14 14h4M16 8v3' stroke='%2322c55e' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="#/">
-    <span class="brand-icon">🛡️</span>
-    <span class="brand-name">Sec<span class="brand-accent">Ladder</span></span>
-  </a>
+  <a class="wordmark" href="#/">sec<span class="wm-dot">.</span>ladder</a>
+  <nav class="topnav">
+    <a href="#/" data-nav="home">Curriculum</a>
+    <a href="#/progress" data-nav="progress">Progress</a>
+  </nav>
   <div class="hud">
-    <div class="xp-wrap" title="Experience Points">
-      <div class="xp-meta"><span id="rank-label">Novice</span><span id="xp-label">0 XP</span></div>
-      <div class="xp-bar"><div id="xp-fill" class="xp-fill" style="width:0%"></div></div>
-    </div>
-    <div class="streak" id="streak-box" title="Daily learning streak">🔥 <span id="streak-num">0</span></div>
-    <nav class="topnav">
-      <a href="#/" data-nav="home">Path</a>
-      <a href="#/badges" data-nav="badges">Achievements</a>
-    </nav>
+    <span class="hud-label mono" id="done-label">0 / 78 completed</span>
+    <div class="hud-bar"><i id="done-fill" style="width:0%"></i></div>
   </div>
 </header>
 
 <main id="app" class="app"></main>
 
-<footer class="footer">
-  <p>SecLadder — learn cybersecurity for free. Progress is stored locally in your browser.</p>
+<footer class="footer mono">
+  <p>SECLADDER — practice-first security curriculum. Progress stored locally in this browser.</p>
 </footer>
 
 <div id="toast-box"></div>
