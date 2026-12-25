@@ -260,3 +260,34 @@ mark{background:hsl(142 76% 36% / .25);color:var(--text);border-radius:2px;paddi
   .hero{padding:24px}
   .lesson{padding:22px}
 }
+
+/* ---------- puzzle / analogy / practice / critique ---------- */
+.puzzle,.analogy,.practice,.critique{border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;margin:20px 0;background:hsl(220 14% 7%)}
+.blk-k{display:block;font-family:var(--mono);font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+.blk-k.warn{color:var(--amber)}
+.puzzle p,.analogy p,.critique p{font-size:.88rem;color:#d4d4d8;margin-bottom:8px}
+.puzzle details,.critique details,.practice details{margin-top:6px}
+.puzzle summary,.critique summary,.practice details summary{
+  font-family:var(--mono);font-size:.7rem;letter-spacing:.06em;color:var(--muted);
+  cursor:pointer;padding:4px 0;list-style:none;
+}
+.puzzle summary::before,.critique summary::before,.practice details summary::before{content:"+ "}
+.puzzle details[open] summary::before,.critique details[open] summary::before,.practice details[open] summary::before{content:"- "}
+.puzzle summary:hover,.critique summary:hover,.practice details summary:hover{color:var(--text)}
+.puzzle .ph{color:var(--dim);font-style:italic}
+.analogy{border-left:2px solid var(--amber)}
+.analogy p:last-child{margin-bottom:0}
+.practice ol{margin:0 0 0 20px}
+.practice li{margin-bottom:12px;font-size:.88rem;color:#d4d4d8;line-height:1.65}
+.practice li b{color:var(--text);font-weight:600}
+.practice details{margin-top:4px}
+.critique .cr-code{
+  font-family:var(--mono);font-size:.74rem;line-height:1.7;color:#c9d1d9;background:hsl(220 14% 5%);
+  border:1px solid var(--border);border-radius:4px;padding:12px 14px;margin:10px 0;overflow-x:auto;white-space:pre;
+}
+.critique details p{margin:6px 0 0}
+.dnote{
+  margin-top:10px;padding:8px 12px;border-left:2px solid var(--amber);
+  font-size:.8rem;color:var(--muted);background:rgba(251,191,36,.05);
+}
+.dnote::before{content:"Why that one? ";font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;text-transform:uppercase;color:var(--amber);display:block;margin-bottom:2px}

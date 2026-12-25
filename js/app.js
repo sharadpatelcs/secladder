@@ -132,6 +132,44 @@ function simpleHTML(d) {
     ${d.svg}
   </figure>`;
 }
+function puzzleHTML(p) {
+  if (!p) return "";
+  return `<div class="puzzle">
+    <span class="blk-k">Try this first</span>
+    <p>${p.q}</p>
+    <details><summary>Commit to a guess, then reveal</summary>${p.hint ? `<p class="ph">${p.hint}</p>` : ""}<p>${p.answer}</p></details>
+  </div>`;
+}
+function analogyHTML(a) {
+  if (!a) return "";
+  return `<div class="analogy">
+    <span class="blk-k">Mental model</span>
+    <p>${a.model}</p>
+    <span class="blk-k warn">Where it breaks</span>
+    <p>${a.breaks}</p>
+  </div>`;
+}
+function practiceHTML(p) {
+  if (!p) return "";
+  return `<div class="practice">
+    <span class="blk-k">Practice ramp</span>
+    <ol>
+      <li><b>Worked example.</b> ${p.worked}</li>
+      <li><b>Finish the last step.</b> ${p.step2}${p.step2sol ? `<details><summary>Show solution</summary><p>${p.step2sol}</p></details>` : ""}</li>
+      <li><b>Half done — finish it.</b> ${p.step3}${p.step3sol ? `<details><summary>Show solution</summary><p>${p.step3sol}</p></details>` : ""}</li>
+      <li><b>On your own.</b> ${p.blank}</li>
+    </ol>
+  </div>`;
+}
+function critiqueHTML(c) {
+  if (!c) return "";
+  return `<div class="critique">
+    <span class="blk-k">You are the reviewer</span>
+    <p>${c.brief}</p>
+    ${c.code ? `<pre class="cr-code">${c.code}</pre>` : ""}
+    <details><summary>Reveal the flaw and the fix</summary><p>${c.fix}</p></details>
+  </div>`;
+}
 
 /* ---------- router ---------- */
 const app = document.getElementById("app");
@@ -270,12 +308,16 @@ function renderLesson(key) {
   <article class="lesson">
     <h1>${esc(s.title)}</h1>
     <p class="lede">${esc(m.title)} · ${s.mins} min${done ? ` · completed ${done.score}/${done.total}` : ""}</p>
+    ${puzzleHTML(s.puzzle)}
     <div class="intro">${s.intro}</div>
+    ${analogyHTML(s.analogy)}
     ${s.explain || ""}
     ${simpleHTML(s.simple)}
     ${artifactHTML(s.artifact)}
     ${diagramHTML(s.diagram)}
     ${s.notes || ""}
+    ${practiceHTML(s.practice)}
+    ${critiqueHTML(s.critique)}
     <div class="recall"><span class="rc">Recall</span>${s.recall}</div>
   </article>
   <section class="quiz" id="quiz">
@@ -332,7 +374,7 @@ function buildQuiz(mountId, key, questions, { onFinish, nextURL, nextLabel, pass
       <div class="opts">${q.o.map((o, oi) =>
         `<button class="opt" data-qi="${qi}" data-oi="${oi}"><span class="letter">${L[oi]}</span><span>${o}</span></button>`
       ).join("")}</div>
-      <div class="why" id="why-${qi}"><b>${q.o[q.a]}</b> — ${esc(q.why)}</div>
+      <div class="why" id="why-${qi}"></div>
     </div>`).join("") +
     `<div class="quiz-actions" id="qa-${mountId}"></div>`;
 
@@ -349,7 +391,11 @@ function buildQuiz(mountId, key, questions, { onFinish, nextURL, nextLabel, pass
       opts.forEach((b) => (b.disabled = true));
       if (oi === q.a) { score++; btn.classList.add("correct"); }
       else { btn.classList.add("wrong"); opts[q.a].classList.add("correct"); }
-      wrap.querySelector(".why").classList.add("show");
+      const whyEl = wrap.querySelector(".why");
+      let html = `<b>${q.o[q.a]}</b> — ${q.why}`;
+      if (oi !== q.a && q.d && q.d[oi]) html += `<div class="dnote">${q.d[oi]}</div>`;
+      whyEl.innerHTML = html;
+      whyEl.classList.add("show");
       if (answered === questions.length) finish();
     })
   );
