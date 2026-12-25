@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0a">
 <title>SecLadder — Hands-on security fundamentals</title>
 <meta name="description" content="Practice-first security curriculum: puzzle-first lessons, interactive artifacts, CompTIA Security+ (SY0-701) track, and a 50-question randomized final assessment. 25 modules, 107 lessons. Free, private, no account.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0a0a'/%3E%3Cpath d='M8 24h16M11 19h10M14 14h4M16 8v3' stroke='%2322c55e' stroke-width='2'/%3E%3C/svg%3E">
@@ -14,7 +15,7 @@
 <body>
 <header class="topbar">
   <a class="wordmark" href="#/">sec<span class="wm-dot">.</span>ladder</a>
-  <nav class="topnav">
+  <nav class="topnav" aria-label="Main navigation">
     <a href="#/" data-nav="home">Curriculum</a>
     <a href="#/exam" data-nav="exam">Final Exam</a>
     <a href="#/progress" data-nav="progress">Progress</a>
@@ -31,6 +32,25 @@
 <footer class="footer mono">
   <p>SECLADDER · practice-first security curriculum. Progress stored locally in this browser.</p>
 </footer>
+
+<nav class="mob-nav" aria-label="Mobile navigation">
+  <a href="#/" data-nav="home">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+    <span>Learn</span>
+  </a>
+  <a href="#/exam" data-nav="exam">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    <span>Exam</span>
+  </a>
+  <a href="#/progress" data-nav="progress">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
+    <span>Progress</span>
+  </a>
+  <a href="acronyms.html">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h14"/></svg>
+    <span>Acronyms</span>
+  </a>
+</nav>
 
 <div id="toast-box"></div>
 

@@ -390,18 +390,27 @@ function clearExamTimer() {
   if (examTimerId) { clearInterval(examTimerId); examTimerId = null; }
 }
 window.addEventListener("hashchange", route);
+function animateView(el) {
+  if (!el) return;
+  el.classList.remove("view-enter");
+  void el.offsetWidth;
+  el.classList.add("view-enter");
+}
 function route() {
   clearExamTimer();
   const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  const navKey = parts[0] === "exam" ? "exam" : parts[0] === "progress" ? "progress" : "home";
   window.scrollTo(0, 0);
-  document.querySelectorAll(".topnav a").forEach((a) =>
-    a.classList.toggle("active", a.dataset.nav === (parts[0] || "home")));
-  if (!parts[0]) return renderHome();
-  if (parts[0] === "exam") return renderFinalExam();
-  if (parts[0] === "progress") return renderProgress();
-  if (parts[0] === "m" && FLAT[parts.slice(1).join("/")]) return renderLesson(parts.slice(1).join("/"));
-  if (parts[0] === "m") return renderModule(parts[1]);
-  return renderHome();
+  document.querySelectorAll(".topnav a, .mob-nav a").forEach((a) => {
+    if (a.dataset.nav) a.classList.toggle("active", a.dataset.nav === navKey);
+  });
+  if (!parts[0]) renderHome();
+  else if (parts[0] === "exam") renderFinalExam();
+  else if (parts[0] === "progress") renderProgress();
+  else if (parts[0] === "m" && FLAT[parts.slice(1).join("/")]) renderLesson(parts.slice(1).join("/"));
+  else if (parts[0] === "m") renderModule(parts[1]);
+  else renderHome();
+  animateView(app);
 }
 
 /* ---------- home ---------- */
@@ -840,6 +849,10 @@ function runExamSession(timedMode) {
         renderQuestion();
       });
     });
+    const curDot = navEl.querySelector(".ex-dot.cur");
+    if (curDot && window.innerWidth <= 680) {
+      curDot.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
   }
 
   function renderQuestion() {
