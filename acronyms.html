@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SecLadder — Cybersecurity Acronyms (SY0-701)</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0a0a'/%3E%3Cpath d='M8 24h16M11 19h10M14 14h4M16 8v3' stroke='%2322c55e' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="wordmark" href="index.html">sec<span class="wm-dot">.</span>ladder</a>
+  <nav class="topnav">
+    <a href="index.html">Curriculum</a>
+    <a href="index.html#/exam">Final Exam</a>
+    <a href="index.html#/progress">Progress</a>
+    <a href="acronyms.html" class="active">Acronyms</a>
+  </nav>
+  <div class="hud">
+    <span class="hud-label mono" id="acr-count">319 acronyms</span>
+  </div>
+</header>
+
+<main class="app">
+  <section class="hero">
+    <div class="kicker">CompTIA Security+ SY0-701 Reference</div>
+    <h1>Cybersecurity Acronyms</h1>
+    <p>Every acronym from the Security+ SY0-701 exam list, searchable and ready for quick study. Turn on Study Mode to hide the meanings and click any row to test your memory.</p>
+    <div class="hero-actions">
+      <button type="button" class="btn ghost" id="study-toggle">Study mode: off</button>
+      <button type="button" class="btn ghost" id="reveal-all" hidden>Reveal all</button>
+    </div>
+  </section>
+
+  <div class="controls acr-controls">
+    <input id="acr-search" class="search" type="search" autocomplete="off" placeholder="Filter acronyms or meanings: try SIEM, MFA, TLS, zero trust, encryption">
+    <div class="alpha-bar" id="alpha-bar"></div>
+  </div>
+
+  <div id="acr-list" class="acr-list"></div>
+</main>
+
+<footer class="footer mono">secladder · security+ sy0-701 acronyms · local reference</footer>
+
+<script src="js/data-acronyms.js"></script>
+<script>
+"use strict";
+(function () {
+  const listEl = document.getElementById("acr-list");
+  const searchEl = document.getElementById("acr-search");
+  const alphaBar = document.getElementById("alpha-bar");
+  const countEl = document.getElementById("acr-count");
+  const studyBtn = document.getElementById("study-toggle");
+  const revealBtn = document.getElementById("reveal-all");
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  let activeLetter = "ALL";
+  let studyMode = false;
+
+  const letters = ["ALL"];
+  const seen = new Set();
+  SEC_ACRONYMS.forEach(([a]) => {
+    const ch = a.charAt(0).toUpperCase();
+    if (!seen.has(ch)) { seen.add(ch); letters.push(ch); }
+  });
+
+  function renderAlpha() {
+    alphaBar.innerHTML = letters.map((l) =>
+      `<button type="button" class="alpha-btn ${l === activeLetter ? "active" : ""}" data-l="${l}">${l}</button>`
+    ).join("");
+    alphaBar.querySelectorAll(".alpha-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        activeLetter = b.dataset.l;
+        renderAlpha();
+        renderList();
+      });
+    });
+  }
+
+  function renderList() {
+    const tokens = searchEl.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const filtered = SEC_ACRONYMS.filter(([a, d]) => {
+      if (activeLetter !== "ALL" && a.charAt(0).toUpperCase() !== activeLetter) return false;
+      if (!tokens.length) return true;
+      const hay = (a + " " + d).toLowerCase();
+      return tokens.every((t) => hay.includes(t));
+    });
+
+    countEl.textContent = filtered.length + " / " + SEC_ACRONYMS.length + " acronyms";
+
+    if (!filtered.length) {
+      listEl.innerHTML = `<div class="no-results">No acronyms match "${esc(searchEl.value)}".</div>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(([a, d]) =>
+      `<div class="acr-row${studyMode ? " study" : ""}">
+        <span class="acr-term mono">${esc(a)}</span>
+        <span class="acr-def">${esc(d)}</span>
+      </div>`
+    ).join("");
+
+    if (studyMode) {
+      listEl.querySelectorAll(".acr-row").forEach((row) => {
+        row.addEventListener("click", () => row.classList.toggle("revealed"));
+      });
+    }
+  }
+
+  studyBtn.addEventListener("click", () => {
+    studyMode = !studyMode;
+    studyBtn.textContent = studyMode ? "Study mode: on (click row to reveal)" : "Study mode: off";
+    studyBtn.classList.toggle("ghost", !studyMode);
+    revealBtn.hidden = !studyMode;
+    renderList();
+  });
+
+  revealBtn.addEventListener("click", () => {
+    listEl.querySelectorAll(".acr-row").forEach((r) => r.classList.add("revealed"));
+  });
+
+  searchEl.addEventListener("input", renderList);
+
+  renderAlpha();
+  renderList();
+})();
+</script>
+</body>
+</html>
