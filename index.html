@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SecLadder — Climb Cybersecurity, One Rung at a Time</title>
+<meta name="description" content="A gamified cybersecurity academy: beginner to expert, 19 modules, 78 lessons, 329 quiz questions. Free, private, in your browser.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#/">
+    <span class="brand-icon">🛡️</span>
+    <span class="brand-name">Sec<span class="brand-accent">Ladder</span></span>
+  </a>
+  <div class="hud">
+    <div class="xp-wrap" title="Experience Points">
+      <div class="xp-meta"><span id="rank-label">Novice</span><span id="xp-label">0 XP</span></div>
+      <div class="xp-bar"><div id="xp-fill" class="xp-fill" style="width:0%"></div></div>
+    </div>
+    <div class="streak" id="streak-box" title="Daily learning streak">🔥 <span id="streak-num">0</span></div>
+    <nav class="topnav">
+      <a href="#/" data-nav="home">Path</a>
+      <a href="#/badges" data-nav="badges">Achievements</a>
+    </nav>
+  </div>
+</header>
+
+<main id="app" class="app"></main>
+
+<footer class="footer">
+  <p>SecLadder — learn cybersecurity for free. Progress is stored locally in your browser.</p>
+</footer>
+
+<div id="toast-box"></div>
+
+<script>var SEC_LEVELS = [];</script>
+<script src="js/data-l1.js"></script>
+<script src="js/data-l2.js"></script>
+<script src="js/data-l3.js"></script>
+<script src="js/data-l4.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
