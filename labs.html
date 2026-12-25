@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0a">
+<title>SecLadder — Interactive Technical Labs</title>
+<meta name="description" content="25 hands-on defensive cybersecurity labs with an interactive terminal workbench covering every SecLadder module from Fundamentals to Security+ SY0-701 and Expert.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0a0a'/%3E%3Cpath d='M8 24h16M11 19h10M14 14h4M16 8v3' stroke='%2322c55e' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="wordmark" href="index.html">sec<span class="wm-dot">.</span>ladder</a>
+  <nav class="topnav" aria-label="Main navigation">
+    <a href="index.html">Curriculum</a>
+    <a href="labs.html" class="active">Labs</a>
+    <a href="index.html#/exam">Final Exam</a>
+    <a href="index.html#/progress">Progress</a>
+    <a href="acronyms.html">Acronyms</a>
+  </nav>
+  <div class="hud">
+    <span class="hud-label mono" id="lab-hud-label">0 / 25 labs</span>
+    <div class="hud-bar"><i id="lab-hud-fill" style="width:0%"></i></div>
+  </div>
+</header>
+
+<main id="lab-app" class="app view-enter"></main>
+
+<footer class="footer mono">secladder · interactive technical labs · progress stored locally</footer>
+
+<nav class="mob-nav" aria-label="Mobile navigation">
+  <a href="index.html">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+    <span>Learn</span>
+  </a>
+  <a href="labs.html" class="active">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+    <span>Labs</span>
+  </a>
+  <a href="index.html#/exam">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+    <span>Exam</span>
+  </a>
+  <a href="index.html#/progress">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
+    <span>Progress</span>
+  </a>
+  <a href="acronyms.html">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h14"/></svg>
+    <span>Acronyms</span>
+  </a>
+</nav>
+
+<div id="toast-box"></div>
+
+<script src="js/data-labs.js"></script>
+<script>
+"use strict";
+(function () {
+  const LKEY = "secladder-labs-v1";
+  const root = document.getElementById("lab-app");
+  const hudLabel = document.getElementById("lab-hud-label");
+  const hudFill = document.getElementById("lab-hud-fill");
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function loadState() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(LKEY));
+      if (raw && typeof raw === "object" && raw.completed) return raw;
+    } catch (e) {}
+    return { completed: {} };
+  }
+  let LS = loadState();
+  function saveState() {
+    try { localStorage.setItem(LKEY, JSON.stringify(LS)); } catch (e) {}
+  }
+
+  function toast(msg, ms = 2400) {
+    const box = document.getElementById("toast-box");
+    const t = document.createElement("div");
+    t.className = "toast";
+    t.textContent = msg;
+    box.appendChild(t);
+    setTimeout(() => t.remove(), ms);
+  }
+
+  function animateView() {
+    root.classList.remove("view-enter");
+    void root.offsetWidth;
+    root.classList.add("view-enter");
+  }
+
+  function updateHUD() {
+    const done = Object.keys(LS.completed).length;
+    const total = SEC_LABS.length;
+    hudLabel.textContent = done + " / " + total + " labs";
+    hudFill.style.width = Math.round((done / total) * 100) + "%";
+  }
+
+  function shuffle(arr) {
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = copy[i]; copy[i] = copy[j]; copy[j] = tmp;
+    }
+    return copy;
+  }
+
+  function getModFromURL() {
+    const params = new URLSearchParams(location.search);
+    return params.get("mod") || "";
+  }
+
+  function navigateToLab(modId) {
+    try {
+      const url = modId ? "labs.html?mod=" + encodeURIComponent(modId) : "labs.html";
+      history.pushState({ mod: modId || "" }, "", url);
+    } catch (e) {}
+    window.scrollTo(0, 0);
+    if (modId) renderWorkbench(modId);
+    else renderDirectory();
+    animateView();
+  }
+
+  window.addEventListener("popstate", () => {
+    const mod = getModFromURL();
+    window.scrollTo(0, 0);
+    if (mod) renderWorkbench(mod);
+    else renderDirectory();
+    animateView();
+  });
+
+  /* ---------- Directory View ---------- */
+  let activeTrack = "ALL";
+  let searchQuery = "";
+
+  function renderDirectory() {
+    const tracks = ["ALL"];
+    SEC_LABS.forEach((l) => { if (!tracks.includes(l.track)) tracks.push(l.track); });
+    const nextLab = SEC_LABS.find((l) => !LS.completed[l.mod]) || SEC_LABS[0];
+    const doneCount = Object.keys(LS.completed).length;
+
+    root.innerHTML = `
+      <section class="hero">
+        <div class="kicker">Hands-On Technical Workbench</div>
+        <h1>Interactive Cybersecurity Labs</h1>
+        <p>Practice real-world defensive workflows across all ${SEC_LABS.length} curriculum topics. Inspect logs, firewall rules, cloud IAM policies, packet artifacts, and forensic timelines inside an interactive terminal, then complete 3 technical investigation and remediation tasks per lab.</p>
+        <div class="hero-actions">
+          <button type="button" class="btn" id="start-next-lab">${doneCount ? "Continue next lab" : "Launch first lab"}: ${esc(nextLab.code)}</button>
+          <a class="btn ghost" href="index.html#/progress">Check job-readiness</a>
+        </div>
+      </section>
+
+      <div class="controls acr-controls">
+        <input id="lab-search" class="search" type="search" autocomplete="off" placeholder="Filter labs by topic, role, or tool: try firewall, SIEM, S3, Linux, PKI, SQLi" value="${esc(searchQuery)}">
+        <div class="alpha-bar" id="track-bar">
+          ${tracks.map((tr) => `<button type="button" class="alpha-btn ${tr === activeTrack ? "active" : ""}" data-tr="${esc(tr)}">${esc(tr === "ALL" ? "All Tracks (" + SEC_LABS.length + ")" : tr)}</button>`).join("")}
+        </div>
+      </div>
+
+      <div id="lab-grid" class="modules"></div>`;
+
+    document.getElementById("start-next-lab").addEventListener("click", () => navigateToLab(nextLab.mod));
+    const searchEl = document.getElementById("lab-search");
+    searchEl.addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderGrid();
+    });
+    document.getElementById("track-bar").querySelectorAll(".alpha-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        activeTrack = b.dataset.tr;
+        document.querySelectorAll("#track-bar .alpha-btn").forEach((x) => x.classList.toggle("active", x === b));
+        renderGrid();
+      });
+    });
+
+    renderGrid();
+  }
+
+  function renderGrid() {
+    const grid = document.getElementById("lab-grid");
+    if (!grid) return;
+    const tokens = searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const items = SEC_LABS.filter((lab) => {
+      if (activeTrack !== "ALL" && lab.track !== activeTrack) return false;
+      if (!tokens.length) return true;
+      const hay = (lab.code + " " + lab.track + " " + lab.title + " " + lab.role + " " + lab.scenario + " " + lab.tools.join(" ")).toLowerCase();
+      return tokens.every((t) => hay.includes(t));
+    });
+
+    if (!items.length) {
+      grid.innerHTML = `<div class="no-results">No labs match "${esc(searchQuery)}". Try: firewall, SIEM, Linux, cloud, PKI, phishing</div>`;
+      return;
+    }
+
+    grid.innerHTML = items.map((lab) => {
+      const done = !!LS.completed[lab.mod];
+      return `<div class="mod-card lab-card ${done ? "lab-done" : ""}" data-mod="${esc(lab.mod)}">
+        <div class="mod-top">
+          <span class="mod-code">${esc(lab.code)}</span>
+          <span class="tag">${esc(lab.track)}</span>
+          ${done ? '<span class="done-flag" style="margin-left:auto">solved</span>' : ""}
+        </div>
+        <h3>${esc(lab.title)}</h3>
+        <p>${esc(lab.scenario)}</p>
+        <div class="lab-meta-row mono">
+          <span>${esc(lab.role)}</span>
+          <span>${lab.mins} min · ${lab.steps.length} tasks</span>
+        </div>
+      </div>`;
+    }).join("");
+
+    grid.querySelectorAll(".lab-card").forEach((card) => {
+      card.addEventListener("click", () => navigateToLab(card.dataset.mod));
+    });
+  }
+
+  /* ---------- Simulated Shell Engine ---------- */
+  function runLabCommand(lab, rawCmd) {
+    const trimmed = rawCmd.trim();
+    if (!trimmed) return { text: "" };
+    const norm = trimmed.replace(/\s+/g, " ");
+
+    if (norm === "clear" || norm === "cls") return { clear: true };
+
+    if (norm === "help" || norm === "?") {
+      const files = Object.keys(lab.files || {});
+      const custom = Object.keys(lab.commands || {}).filter((k) => k !== "ls");
+      const lines = [
+        "Available shell commands:",
+        "  ls                 List files in the lab workspace",
+        "  cat <file>         Display full file contents",
+        "  grep <term> <file> Search lines matching <term> (case-insensitive)",
+        "  head <file>        Show first 10 lines of a file",
+        "  wc -l <file>       Count lines in a file",
+        "  clear              Clear terminal output"
+      ];
+      if (custom.length) {
+        lines.push("", "Lab-specific inspection commands:");
+        custom.forEach((c) => lines.push("  " + c));
+      }
+      if (files.length) {
+        lines.push("", "Workspace files: " + files.join("  "));
+      }
+      return { text: lines.join("\n") };
+    }
+
+    if (lab.commands && Object.prototype.hasOwnProperty.call(lab.commands, norm)) {
+      return { text: lab.commands[norm] };
+    }
+
+    // Also allow matching custom commands case-insensitively
+    if (lab.commands) {
+      const hitKey = Object.keys(lab.commands).find((k) => k.toLowerCase() === norm.toLowerCase());
+      if (hitKey) return { text: lab.commands[hitKey] };
+    }
+
+    const parts = norm.split(" ");
+    const cmd = parts[0].toLowerCase();
+    const args = parts.slice(1);
+    const files = lab.files || {};
+
+    if (cmd === "ls") {
+      const names = Object.keys(files);
+      if (args.includes("-l") || args.includes("-la") || args.includes("-al")) {
+        return { text: names.map((f) => "-rw-r--r-- 1 analyst secops " + String(files[f].length).padStart(5, " ") + " May 14 09:00 " + f).join("\n") };
+      }
+      return { text: names.join("  ") };
+    }
+
+    if (cmd === "cat") {
+      const target = args[0];
+      if (!target) return { text: "cat: missing file operand. Try 'ls' to see files.", isErr: true };
+      if (Object.prototype.hasOwnProperty.call(files, target)) return { text: files[target] };
+      return { text: "cat: " + target + ": No such file in workspace. Run 'ls' to list files.", isErr: true };
+    }
+
+    if (cmd === "head") {
+      let n = 10;
+      let target = args[0];
+      if (args[0] === "-n" && args[1] && args[2]) {
+        n = Math.max(1, parseInt(args[1], 10) || 10);
+        target = args[2];
+      }
+      if (!target || !Object.prototype.hasOwnProperty.call(files, target)) {
+        return { text: "head: file not found. Run 'ls' to see workspace files.", isErr: true };
+      }
+      return { text: files[target].split("\n").slice(0, n).join("\n") };
+    }
+
+    if (cmd === "wc") {
+      const target = args.find((a) => !a.startsWith("-"));
+      if (!target || !Object.prototype.hasOwnProperty.call(files, target)) {
+        return { text: "wc: file not found. Run 'ls' to see workspace files.", isErr: true };
+      }
+      const lineCount = files[target].split("\n").length;
+      return { text: lineCount + " " + target };
+    }
+
+    if (cmd === "grep") {
+      const cleanArgs = args.filter((a) => a !== "-i" && a !== "-n");
+      if (cleanArgs.length < 2) return { text: "Usage: grep <pattern> <filename>", isErr: true };
+      const pattern = cleanArgs[0].replace(/^["']|["']$/g, "").toLowerCase();
+      const target = cleanArgs[1];
+      if (!Object.prototype.hasOwnProperty.call(files, target)) {
+        return { text: "grep: " + target + ": No such file in workspace.", isErr: true };
+      }
+      const matches = files[target].split("\n").filter((line) => line.toLowerCase().includes(pattern));
+      return { text: matches.length ? matches.join("\n") : "(no matching lines)" };
+    }
+
+    if (cmd === "pwd") return { text: "/home/analyst/lab-" + lab.mod };
+    if (cmd === "whoami") return { text: "analyst" };
+
+    return { text: "bash: " + norm + ": command not available in this sandbox. Type 'help' or tap a quick command below.", isErr: true };
+  }
+
+  /* ---------- Workbench View ---------- */
+  function renderWorkbench(modId) {
+    const idx = SEC_LABS.findIndex((l) => l.mod === modId);
+    if (idx === -1) return renderDirectory();
+    const lab = SEC_LABS[idx];
+    const nextLab = SEC_LABS[(idx + 1) % SEC_LABS.length];
+    const alreadyDone = !!LS.completed[lab.mod];
+
+    // Prepare shuffled choice mappings so correct answers aren't always option A
+    const preparedSteps = lab.steps.map((st) => {
+      if (st.type !== "choice") return Object.assign({}, st);
+      const indexed = st.o.map((txt, i) => ({ txt, ok: i === st.a }));
+      const mixed = shuffle(indexed);
+      return Object.assign({}, st, {
+        o: mixed.map((x) => x.txt),
+        a: mixed.findIndex((x) => x.ok)
+      });
+    });
+
+    const solved = new Set();
+    const cmdHistory = [];
+    let histPos = -1;
+    const L = ["A", "B", "C", "D"];
+
+    root.innerHTML = `
+      <div class="lab-top-row">
+        <div class="crumbs" style="margin:0">
+          <a href="labs.html" id="back-all-labs">Labs</a> / ${esc(lab.track)} / ${esc(lab.code)}
+        </div>
+        <a class="btn small ghost" href="index.html#/m/${esc(lab.mod)}">Back to module lessons</a>
+      </div>
+
+      <section class="mod-head lab-head">
+        <div class="mod-top">
+          <span class="mod-code">${esc(lab.code)}</span>
+          <span class="tag">${esc(lab.track)}</span>
+          <span class="tag">${esc(lab.role)}</span>
+          <span class="tag">${lab.mins} min</span>
+          ${alreadyDone ? '<span class="tag accent" id="lab-status-tag">Lab completed</span>' : '<span class="tag" id="lab-status-tag">In progress</span>'}
+        </div>
+        <h1>${esc(lab.title)}</h1>
+        <p class="mod-blurb">${esc(lab.scenario)}</p>
+        <div class="lab-tools-line mono">
+          <span class="muted-txt">Tools:</span>
+          ${lab.tools.map((t) => `<code>${esc(t)}</code>`).join("")}
+        </div>
+      </section>
+
+      <section class="term-box" aria-label="Interactive lab terminal">
+        <div class="art-bar">
+          <div class="art-meta">
+            <span class="art-title">analyst@secladder:~/lab-${esc(lab.mod)}</span>
+            <span class="art-lang">sandbox</span>
+          </div>
+          <div class="art-tools">
+            <button type="button" class="art-btn" id="term-help">Help</button>
+            <button type="button" class="art-btn" id="term-clear">Clear</button>
+          </div>
+        </div>
+        <div class="term-quick">
+          <span class="mono muted-txt" style="font-size:.72rem;text-transform:uppercase;letter-spacing:.08em">Quick run:</span>
+          ${lab.quick.map((q) => `<button type="button" class="art-btn term-chip" data-cmd="${esc(q)}">${esc(q)}</button>`).join("")}
+        </div>
+        <div class="term-out" id="term-out"></div>
+        <form class="term-form" id="term-form" autocomplete="off">
+          <span class="term-prompt mono">$</span>
+          <input type="text" id="term-in" class="term-in" placeholder="Type a command (e.g. ls, cat, grep, help) or tap a quick command above" spellcheck="false" autocapitalize="none" autocorrect="off">
+          <button type="submit" class="btn small">Run</button>
+        </form>
+      </section>
+
+      <div class="sec-h">Guided Investigation &amp; Remediation (${preparedSteps.length} Tasks)</div>
+      <div class="lab-steps" id="lab-steps">
+        ${preparedSteps.map((st, si) => `
+          <div class="lab-step" data-si="${si}">
+            <div class="lab-step-head">
+              <span class="tag" data-role="st-badge">Task ${si + 1} of ${preparedSteps.length}</span>
+              <button type="button" class="art-btn" data-act="hint">Hint</button>
+            </div>
+            <p class="lab-step-q">${esc(st.prompt)}</p>
+            <div class="lab-hint" hidden>${esc(st.hint)}</div>
+            ${st.type === "input" ? `
+              <form class="lab-input-row" data-act="check-input">
+                <input type="text" class="search lab-ans-in" placeholder="${esc(st.placeholder || "Enter your finding")}" autocomplete="off" spellcheck="false">
+                <button type="submit" class="btn small">Verify</button>
+              </form>
+            ` : `
+              <div class="opts">
+                ${st.o.map((opt, oi) => `<button type="button" class="opt" data-oi="${oi}"><span class="letter">${L[oi]}</span><span>${esc(opt)}</span></button>`).join("")}
+              </div>
+            `}
+            <div class="lab-fb" hidden></div>
+          </div>
+        `).join("")}
+      </div>
+
+      <div class="challenge-card lab-complete-card" id="lab-complete" ${alreadyDone ? "" : "hidden"}>
+        <div class="cc-main">
+          <span class="tag accent">Lab Completed</span>
+          <b>${esc(lab.title)} verified</b>
+          <p class="cc-sub">Saved to your local job-readiness tracker. Continue to the next hands-on lab or return to the module lessons.</p>
+        </div>
+        <div class="lab-complete-actions">
+          <button type="button" class="btn" id="btn-next-lab">Next lab: ${esc(nextLab.code)}</button>
+          <a class="btn ghost" href="index.html#/m/${esc(lab.mod)}">Back to module</a>
+        </div>
+      </div>`;
+
+    const termOut = document.getElementById("term-out");
+    const termIn = document.getElementById("term-in");
+    const termForm = document.getElementById("term-form");
+
+    function appendOut(cmdText, result) {
+      if (result.clear) {
+        termOut.innerHTML = "";
+        return;
+      }
+      if (cmdText) {
+        const cmdEl = document.createElement("div");
+        cmdEl.className = "term-line-cmd";
+        cmdEl.textContent = "$ " + cmdText;
+        termOut.appendChild(cmdEl);
+      }
+      if (result.text) {
+        const resEl = document.createElement("pre");
+        resEl.className = "term-line-res" + (result.isErr ? " err" : "");
+        resEl.textContent = result.text;
+        termOut.appendChild(resEl);
+      }
+      termOut.scrollTop = termOut.scrollHeight;
+    }
+
+    // Boot banner in terminal
+    appendOut("", {
+      text: "SecLadder Lab Sandbox [" + lab.code + "] ready.\nWorkspace files: " + Object.keys(lab.files || {}).join("  ") + "\nType 'help' or tap any Quick run command above to begin."
+    });
+
+    function execCmd(cmdStr) {
+      const clean = cmdStr.trim();
+      if (!clean) return;
+      cmdHistory.push(clean);
+      histPos = cmdHistory.length;
+      const res = runLabCommand(lab, clean);
+      appendOut(clean, res);
+    }
+
+    termForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      execCmd(termIn.value);
+      termIn.value = "";
+    });
+
+    termIn.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (histPos > 0) { histPos--; termIn.value = cmdHistory[histPos]; }
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (histPos < cmdHistory.length - 1) { histPos++; termIn.value = cmdHistory[histPos]; }
+        else { histPos = cmdHistory.length; termIn.value = ""; }
+      }
+    });
+
+    document.getElementById("term-help").addEventListener("click", () => execCmd("help"));
+    document.getElementById("term-clear").addEventListener("click", () => { termOut.innerHTML = ""; });
+    root.querySelectorAll(".term-chip").forEach((chip) => {
+      chip.addEventListener("click", () => execCmd(chip.dataset.cmd));
+    });
+
+    document.getElementById("back-all-labs").addEventListener("click", (e) => {
+      e.preventDefault();
+      navigateToLab("");
+    });
+    document.getElementById("btn-next-lab").addEventListener("click", () => navigateToLab(nextLab.mod));
+
+    function markStepSolved(stepEl, si, explanation) {
+      solved.add(si);
+      stepEl.classList.add("solved");
+      const badge = stepEl.querySelector('[data-role="st-badge"]');
+      if (badge) {
+        badge.textContent = "Task " + (si + 1) + " · Solved";
+        badge.classList.add("accent");
+      }
+      const fb = stepEl.querySelector(".lab-fb");
+      fb.hidden = false;
+      fb.className = "lab-fb ok";
+      fb.textContent = "Verified: " + explanation;
+
+      if (solved.size === preparedSteps.length) {
+        const firstTime = !LS.completed[lab.mod];
+        LS.completed[lab.mod] = { ts: Date.now(), stepsDone: preparedSteps.length };
+        saveState();
+        updateHUD();
+        const stTag = document.getElementById("lab-status-tag");
+        if (stTag) { stTag.textContent = "Lab completed"; stTag.classList.add("accent"); }
+        const compCard = document.getElementById("lab-complete");
+        if (compCard) {
+          compCard.hidden = false;
+          compCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+        if (firstTime) toast("Lab completed: " + lab.code);
+      }
+    }
+
+    root.querySelectorAll(".lab-step").forEach((stepEl) => {
+      const si = +stepEl.dataset.si;
+      const st = preparedSteps[si];
+      const hintBtn = stepEl.querySelector('[data-act="hint"]');
+      const hintBox = stepEl.querySelector(".lab-hint");
+      const fb = stepEl.querySelector(".lab-fb");
+
+      hintBtn.addEventListener("click", () => {
+        hintBox.hidden = !hintBox.hidden;
+        hintBtn.classList.toggle("active", !hintBox.hidden);
+      });
+
+      if (st.type === "input") {
+        const form = stepEl.querySelector('[data-act="check-input"]');
+        const inp = form.querySelector(".lab-ans-in");
+        form.addEventListener("submit", (e) => {
+          e.preventDefault();
+          if (solved.has(si)) return;
+          const val = inp.value.trim().toLowerCase().replace(/\s+/g, " ");
+          const ok = st.accept.some((a) => a.toLowerCase().replace(/\s+/g, " ") === val);
+          if (ok) {
+            inp.disabled = true;
+            form.querySelector("button").disabled = true;
+            markStepSolved(stepEl, si, st.why);
+          } else {
+            fb.hidden = false;
+            fb.className = "lab-fb warn";
+            fb.textContent = "Not quite. Inspect the terminal output above or click Hint for guidance.";
+          }
+        });
+      } else {
+        stepEl.querySelectorAll(".opt").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (solved.has(si)) return;
+            const oi = +btn.dataset.oi;
+            if (oi === st.a) {
+              btn.classList.add("correct");
+              stepEl.querySelectorAll(".opt").forEach((b) => (b.disabled = true));
+              markStepSolved(stepEl, si, st.why);
+            } else {
+              btn.classList.add("wrong");
+              fb.hidden = false;
+              fb.className = "lab-fb warn";
+              fb.textContent = "Check the terminal evidence again or tap Hint, then pick the best defensive action.";
+            }
+          });
+        });
+      }
+    });
+  }
+
+  /* ---------- Boot ---------- */
+  updateHUD();
+  const initialMod = getModFromURL();
+  if (initialMod) renderWorkbench(initialMod);
+  else renderDirectory();
+})();
+</script>
+</body>
+</html>

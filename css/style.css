@@ -73,13 +73,13 @@ em{font-style:normal;color:var(--accent)}
   background:var(--bg-glass);
   backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
   border-top:1px solid var(--border);
-  padding:6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
-  grid-template-columns:repeat(4,1fr);gap:4px;
+  padding:6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+  grid-template-columns:repeat(5,1fr);gap:2px;
 }
 .mob-nav a{
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
   min-height:48px;border-radius:var(--radius);color:var(--dim);
-  font-family:var(--mono);font-size:.66rem;letter-spacing:.06em;text-transform:uppercase;
+  font-family:var(--mono);font-size:.62rem;letter-spacing:.04em;text-transform:uppercase;
   transition:color .18s var(--ease),background .18s var(--ease),transform .12s var(--ease);
 }
 .mob-nav a svg{width:20px;height:20px;flex-shrink:0}
@@ -476,6 +476,131 @@ mark{background:hsl(142 76% 36% / .25);color:var(--text);border-radius:2px;paddi
 .dom-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:9px;font-size:.94rem}
 .exam-review-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 
+/* ---------- interactive labs & job-readiness ---------- */
+.lab-cta{margin-bottom:14px;border-color:var(--border-hi)}
+.lesson-meta-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  margin-bottom:24px;
+}
+.lab-inline-link{
+  font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);
+  border:1px solid var(--accent-dim);border-radius:4px;padding:4px 10px;white-space:nowrap;
+  transition:background .16s var(--ease),border-color .16s var(--ease);
+}
+.lab-inline-link:hover{background:hsl(142 76% 36% / .12);border-color:var(--accent);color:var(--accent)}
+
+.lab-top-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  margin-bottom:18px;
+}
+.lab-card.lab-done{border-color:var(--accent-dim)}
+.lab-meta-row{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  font-size:.74rem;color:var(--dim);padding-top:8px;border-top:1px solid var(--border);
+}
+.lab-tools-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.82rem}
+.lab-tools-line code{
+  background:hsl(220 14% 11%);border:1px solid var(--border);border-radius:4px;
+  padding:2px 8px;color:var(--accent);font-family:var(--mono);font-size:.78rem;
+}
+
+.term-box{
+  border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;
+  background:hsl(220 14% 5%);margin-bottom:24px;
+}
+.term-quick{
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  padding:10px 14px;border-bottom:1px solid var(--border);background:var(--card);
+}
+.term-chip{text-transform:none;letter-spacing:.02em}
+.term-out{
+  font-family:var(--mono);font-size:.84rem;line-height:1.7;color:#d6dde6;
+  padding:14px 16px;min-height:190px;max-height:360px;overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+}
+.term-line-cmd{color:var(--accent);font-weight:600;margin-top:10px}
+.term-line-cmd:first-child{margin-top:0}
+.term-line-res{
+  margin:4px 0 8px;white-space:pre-wrap;word-break:break-word;font-family:var(--mono);
+  color:#d6dde6;font-size:.83rem;line-height:1.68;
+}
+.term-line-res.err{color:var(--red)}
+.term-form{
+  display:flex;align-items:center;gap:10px;padding:10px 14px;
+  border-top:1px solid var(--border);background:var(--card2);
+}
+.term-prompt{color:var(--accent);font-weight:600;font-size:.95rem}
+.term-in{
+  flex:1;min-width:0;background:transparent;border:none;outline:none;
+  color:var(--text);font:.88rem var(--mono);
+}
+.term-in::placeholder{color:var(--dim)}
+
+.lab-steps{display:flex;flex-direction:column;gap:14px;margin-bottom:22px}
+.lab-step{
+  border:1px solid var(--border);border-radius:var(--radius);padding:20px;background:var(--card);
+  transition:border-color .18s var(--ease);
+}
+.lab-step.solved{border-color:var(--accent-dim)}
+.lab-step-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.lab-step-q{font-size:1rem;font-weight:500;line-height:1.6;margin-bottom:14px;color:var(--text)}
+.lab-hint{
+  margin-bottom:14px;padding:10px 14px;border-left:2px solid var(--amber);
+  background:rgba(251,191,36,.06);color:var(--muted);font-size:.9rem;line-height:1.6;
+}
+.lab-hint[hidden],.lab-fb[hidden],.lab-complete-card[hidden]{display:none}
+.lab-input-row{display:flex;gap:10px;align-items:center}
+.lab-ans-in{padding:10px 14px;font-size:.92rem}
+.lab-fb{
+  margin-top:14px;padding:10px 14px;border-radius:4px;font-size:.9rem;line-height:1.6;
+  border-left:2px solid var(--border-hi);background:var(--card2);color:var(--muted);
+}
+.lab-fb.ok{border-left-color:var(--accent);background:hsl(142 76% 36% / .08);color:var(--text)}
+.lab-fb.warn{border-left-color:var(--amber);background:rgba(251,191,36,.06);color:var(--muted)}
+.lab-complete-card{border-color:var(--accent-dim);margin-top:18px}
+.lab-complete-actions{display:flex;gap:10px;flex-wrap:wrap}
+
+.readiness-card{
+  border:1px solid var(--border);border-radius:var(--radius);padding:24px;background:var(--card);
+  margin-bottom:28px;
+}
+.readiness-head{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  margin-bottom:18px;
+}
+.readiness-head h2{font-size:1.18rem;font-weight:600;margin-top:8px}
+.readiness-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px}
+
+/* ---------- portfolio capstone projects ---------- */
+.cap-list{display:flex;flex-direction:column;gap:16px;margin-bottom:32px}
+.cap-card{
+  border:1px solid var(--border);border-radius:var(--radius);padding:24px;background:var(--card);
+  display:flex;flex-direction:column;gap:16px;transition:border-color .18s var(--ease);
+}
+.cap-card.cap-done{border-color:var(--accent-dim)}
+.cap-head .mod-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.cap-head h3{font-size:1.12rem;font-weight:600;margin-bottom:6px;line-height:1.35}
+.cap-desc{color:var(--muted);font-size:.94rem;line-height:1.62;margin-bottom:12px}
+.cap-steps{display:flex;flex-direction:column;gap:9px}
+.cap-check{
+  display:flex;align-items:flex-start;gap:12px;padding:11px 14px;
+  border:1px solid var(--border);border-radius:var(--radius);background:hsl(220 14% 7%);
+  cursor:pointer;font-size:.93rem;line-height:1.58;color:var(--text);
+  transition:border-color .15s var(--ease),background .15s var(--ease);
+}
+.cap-check:hover{border-color:var(--border-hi)}
+.cap-check.checked{border-color:var(--accent-dim);background:hsl(142 76% 36% / .06);color:var(--muted)}
+.cap-check.checked span{text-decoration:line-through}
+.cap-check input[type="checkbox"]{
+  width:18px;height:18px;margin-top:2px;flex-shrink:0;accent-color:var(--accent);cursor:pointer;
+}
+.cap-resume{
+  border:1px dashed var(--border-hi);border-radius:var(--radius);padding:14px 16px;
+  background:hsl(220 14% 5%);
+}
+.cap-resume-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.cap-bullet{font-size:.9rem;color:#d6dde6;line-height:1.62}
+
 /* ============ Tablet (<= 860px) ============ */
 @media (max-width:860px){
   .topbar{padding:0 18px;gap:14px}
@@ -571,6 +696,21 @@ mark{background:hsl(142 76% 36% / .25);color:var(--text);border-radius:2px;paddi
 
   .bp-row{grid-template-columns:1fr 58px 66px;gap:8px;font-size:.84rem;padding:11px 12px}
   .bp-row span:nth-child(4){display:none}
+
+  .term-quick{
+    flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+  }
+  .term-quick::-webkit-scrollbar{display:none}
+  .term-out{font-size:.78rem;padding:12px;max-height:300px}
+  .term-in,.lab-ans-in{font-size:16px}
+  .lab-step{padding:16px 14px}
+  .lab-input-row{flex-direction:column;align-items:stretch}
+  .lab-input-row .btn{width:100%}
+  .lab-complete-actions{flex-direction:column;width:100%}
+  .lab-complete-actions .btn{width:100%}
+  .readiness-card{padding:18px 15px}
+  .cap-card{padding:18px 15px}
+  .cap-check{padding:10px 12px;font-size:.9rem}
 }
 
 /* ============ Reduced Motion ============ */

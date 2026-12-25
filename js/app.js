@@ -3,6 +3,7 @@
 
 /* ---------- state ---------- */
 const SKEY = "secladder-v2";
+const LKEY = "secladder-labs-v1";
 let S = load();
 function load() {
   try {
@@ -12,10 +13,20 @@ function load() {
   return defaults();
 }
 function defaults() {
-  return { done: {}, challenges: {}, finalExams: [], last: "", badges: [], streak: { last: "", count: 0 } };
+  return { done: {}, challenges: {}, finalExams: [], projects: {}, last: "", badges: [], streak: { last: "", count: 0 } };
 }
 function save() {
   try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) {}
+}
+function loadLabsState() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LKEY));
+    if (raw && typeof raw === "object" && raw.completed) return raw;
+  } catch (e) {}
+  return { completed: {} };
+}
+function completedLabsCount() {
+  return Object.keys(loadLabsState().completed || {}).length;
 }
 
 /* ---------- index ---------- */
@@ -429,6 +440,7 @@ function renderHome(initialFilter = "") {
     <p>Move step by step from core fundamentals to CompTIA Security+ (SY0-701) and advanced defense. Each lesson pairs a short, plain-English walkthrough with an interactive real-world artifact and a quick knowledge check. ${totalMods} modules · ${TOTAL_SUBS} lessons · free, local, no account required.</p>
     <div class="hero-actions">
       <button class="btn" onclick="startNext()">Start or resume</button>
+      <a class="btn ghost" href="labs.html">Hands-On Labs (${totalMods})</a>
       <a class="btn ghost" href="#/exam">Security+ Final Exam (50 Qs)</a>
       ${contHTML}
     </div>
@@ -525,6 +537,7 @@ function renderModule(mid) {
   if (!found) return renderHome();
   const { lv, m } = found;
   const ch = S.challenges[m.id];
+  const labDone = !!loadLabsState().completed[m.id];
   app.innerHTML = `
   <div class="crumbs"><a href="#/">Curriculum</a> / ${esc(lv.name)} / ${esc(m.title)}</div>
   <div class="mod-head">
@@ -542,6 +555,14 @@ function renderModule(mid) {
         <span class="st">${done ? "done" : s.mins + " min"}</span>
       </div>`;
     }).join("")}
+  </div>
+  <div class="challenge-card lab-cta">
+    <div class="cc-main">
+      <span class="tag ${labDone ? "accent" : ""}">${labDone ? "Technical lab · completed" : "Hands-on technical lab"}</span>
+      <b>${esc(m.title)} interactive terminal lab</b>
+      <p class="cc-sub">Practice this topic in a separate interactive terminal workbench with real logs, configs, and 3 guided technical investigation tasks.</p>
+    </div>
+    <a class="btn ${labDone ? "ghost" : ""}" href="labs.html?mod=${encodeURIComponent(m.id)}">${labDone ? "Re-open lab" : "Launch lab"}</a>
   </div>
   <div class="challenge-card">
     <div class="cc-main">
@@ -562,7 +583,10 @@ function renderLesson(key) {
   <div class="crumbs"><a href="#/">Curriculum</a> / <a href="#/m/${m.id}">${esc(m.title)}</a> / ${esc(s.title)}</div>
   <article class="lesson">
     <h1>${esc(s.title)}</h1>
-    <p class="lede">${esc(m.title)} · ${s.mins} min${done ? ` · completed ${done.score}/${done.total}` : ""}</p>
+    <div class="lesson-meta-bar">
+      <p class="lede" style="margin:0">${esc(m.title)} · ${s.mins} min${done ? ` · completed ${done.score}/${done.total}` : ""}</p>
+      <a class="lab-inline-link mono" href="labs.html?mod=${encodeURIComponent(m.id)}">Open hands-on lab &rarr;</a>
+    </div>
     ${puzzleHTML(s.puzzle)}
     <div class="intro">${s.intro}</div>
     ${analogyHTML(s.analogy)}
@@ -1030,27 +1054,166 @@ function renderExamResults(questions, answers, flagged, record, timedMode) {
   renderReviewList();
 }
 
+/* ---------- portfolio capstone projects (real-world resume builds) ---------- */
+const PORTFOLIO_PROJECTS = [
+  {
+    id: "soc-siem",
+    code: "CAP-01",
+    role: "Junior SOC Analyst / Detection Engineer",
+    title: "Home SOC & SIEM Detection Lab",
+    tools: ["Wazuh SIEM", "Ubuntu Server", "Windows VM", "Sysmon", "Atomic Red Team"],
+    summary: "Stand up a real SIEM and endpoint telemetry pipeline on your own machine, simulate benign attack techniques, author a custom detection rule, and document your triage workflow.",
+    steps: [
+      "Deploy Wazuh Manager on an Ubuntu VM (VirtualBox or UTM) and enroll a Windows endpoint agent with Sysmon enabled.",
+      "Run 3 safe detection tests (failed login bursts, encoded PowerShell execution, scheduled task persistence) and confirm alerts appear in Wazuh.",
+      "Author 1 custom Wazuh XML detection rule and tune out 1 noisy false positive without blinding real alerts.",
+      "Publish a GitHub repository with your network diagram, custom rule file, and a 1-page incident triage write-up with screenshots."
+    ],
+    resumeBullet: "Built a home SOC lab using Wazuh SIEM and Windows Sysmon; authored custom detection rules for PowerShell abuse and scheduled-task persistence, triaged simulated alerts, and documented containment playbooks on GitHub."
+  },
+  {
+    id: "cloud-hardening",
+    code: "CAP-02",
+    role: "Cloud Security Analyst / Junior Security Engineer",
+    title: "AWS Cloud Security Hardening & Audit Lab",
+    tools: ["AWS Free Tier", "IAM", "S3", "CloudTrail", "Prowler / Checkov"],
+    summary: "Audit a real cloud sandbox environment, capture baseline security findings, remediate high-risk misconfigurations with least privilege, and prove the improvement with a before/after diff.",
+    steps: [
+      "Create an isolated AWS Free Tier sandbox with a test VPC, S3 bucket, and EC2 instance, then run Prowler or Checkov to export baseline findings.",
+      "Remediate critical findings: enforce S3 Block Public Access, require IMDSv2, remove 0.0.0.0/0 SSH rules, and enable MFA with least-privilege IAM roles.",
+      "Enable AWS CloudTrail logging and re-run the security scanner to verify zero critical findings remain.",
+      "Publish a GitHub repo containing your remediation CLI/Terraform snippets, before/after compliance summary, and architecture notes."
+    ],
+    resumeBullet: "Audited and hardened an AWS sandbox environment using Prowler and CloudTrail; remediated public S3 exposure, overly permissive IAM roles, and IMDSv1 risks while documenting least-privilege controls as code."
+  },
+  {
+    id: "pcap-triage",
+    code: "CAP-03",
+    role: "Tier 1 SOC Analyst / DFIR Investigator",
+    title: "Network Packet Analysis & Phishing Triage Casebook",
+    tools: ["Wireshark", "Zeek", "CyberChef", "MITRE ATT&CK", "Public PCAPs"],
+    summary: "Analyze real-world training packet captures and spoofed email headers inside an isolated VM, extract indicators of compromise, and write executive-ready incident reports.",
+    steps: [
+      "Download 2 public training PCAPs (such as Malware-Traffic-Analysis.net) inside an isolated VM and extract DNS, HTTP, and TLS SNI indicators using Wireshark and Zeek.",
+      "Inspect 2 sample phishing emails (SPF/DKIM/DMARC authentication headers, Reply-To mismatches, defanged URLs) using CyberChef.",
+      "Map the observed attacker steps to MITRE ATT&CK technique IDs and draft a concise timeline, IOC table, and containment checklist.",
+      "Publish your sanitized casebook and custom Wireshark display-filter cheat sheet to GitHub or your portfolio site."
+    ],
+    resumeBullet: "Investigated simulated network intrusions and phishing campaigns using Wireshark, Zeek, and CyberChef; extracted IOCs, mapped adversary behavior to MITRE ATT&CK, and authored executive-ready incident triage reports."
+  }
+];
+
+function projectProgress(proj) {
+  const saved = (S.projects && S.projects[proj.id]) || {};
+  const done = proj.steps.filter((_, i) => !!saved[i]).length;
+  return { done, total: proj.steps.length, complete: done === proj.steps.length };
+}
+
 /* ---------- progress page ---------- */
 function renderProgress() {
+  if (!S.projects || typeof S.projects !== "object") S.projects = {};
   const owned = new Set(S.badges);
   const modsDone = Object.values(S.challenges).filter((c) => c.passed).length;
   const totalMods = SEC_LEVELS.reduce((a, lv) => a + lv.modules.length, 0);
+  const labsDone = completedLabsCount();
+  const projectsDone = PORTFOLIO_PROJECTS.filter((p) => projectProgress(p).complete).length;
   const attempts = Object.values(S.done);
   const accuracy = attempts.length
     ? Math.round((attempts.reduce((a, v) => a + v.score, 0) / attempts.reduce((a, v) => a + v.total, 0)) * 100)
     : 0;
   const bestExam = (S.finalExams || []).reduce((b, e) => (!b || e.pct > b.pct ? e : b), null);
+  const examPassed = !!(bestExam && bestExam.passed);
+
+  const pLessons = Math.round((doneCount() / TOTAL_SUBS) * 100);
+  const pMods = Math.round((modsDone / totalMods) * 100);
+  const pLabs = Math.round((labsDone / totalMods) * 100);
+  const pExam = examPassed ? 100 : bestExam ? Math.min(99, Math.round((bestExam.pct / 75) * 100)) : 0;
+  const pProjects = Math.round((projectsDone / PORTFOLIO_PROJECTS.length) * 100);
+  const jobReadiness = Math.round((pLessons + pMods + pLabs + pExam + pProjects) / 5);
+  const isJobReady = doneCount() >= TOTAL_SUBS && modsDone >= totalMods && labsDone >= totalMods && examPassed && projectsDone >= PORTFOLIO_PROJECTS.length;
 
   app.innerHTML = `
-  <h1 class="page-title">Progress</h1>
-  <p class="page-sub">Tracked locally in this browser. Nothing leaves your machine.</p>
+  <h1 class="page-title">Progress &amp; Job Readiness</h1>
+  <p class="page-sub">Complete all 4 curriculum pillars and build the 3 live portfolio projects below to turn your skills into verifiable proof for hiring managers. Stored locally in this browser.</p>
   <div class="stat-row">
     <div class="stat"><b>${doneCount()}/${TOTAL_SUBS}</b><span>Lessons</span></div>
     <div class="stat"><b>${modsDone}/${totalMods}</b><span>Modules closed</span></div>
-    <div class="stat"><b>${accuracy}%</b><span>Check accuracy</span></div>
+    <div class="stat"><b>${labsDone}/${totalMods}</b><span>Hands-on labs</span></div>
+    <div class="stat"><b>${projectsDone}/${PORTFOLIO_PROJECTS.length}</b><span>Portfolio builds</span></div>
     <div class="stat"><b>${bestExam ? bestExam.pct + "%" : "--"}</b><span>Best final exam</span></div>
     <div class="stat"><b>${S.streak.count}d</b><span>Current streak</span></div>
   </div>
+
+  <section class="readiness-card">
+    <div class="readiness-head">
+      <div>
+        <span class="tag ${isJobReady ? "accent" : ""}">${isJobReady ? "Job-Ready Verified" : "Career Readiness Tracker"}</span>
+        <h2>Overall Job Readiness: <span class="accent-txt mono">${jobReadiness}%</span></h2>
+      </div>
+      <a class="btn small ghost" href="labs.html">Open Labs</a>
+    </div>
+    <div class="readiness-grid">
+      <div class="dom-row">
+        <div class="dom-head"><span>1. Core &amp; Advanced Lessons</span><span class="mono">${doneCount()}/${TOTAL_SUBS} (${pLessons}%)</span></div>
+        <div class="prog-mini"><i style="width:${pLessons}%"></i></div>
+      </div>
+      <div class="dom-row">
+        <div class="dom-head"><span>2. Module Assessments (4/5+)</span><span class="mono">${modsDone}/${totalMods} (${pMods}%)</span></div>
+        <div class="prog-mini"><i style="width:${pMods}%"></i></div>
+      </div>
+      <div class="dom-row">
+        <div class="dom-head"><span>3. Hands-On Technical Labs</span><span class="mono">${labsDone}/${totalMods} (${pLabs}%)</span></div>
+        <div class="prog-mini"><i style="width:${pLabs}%"></i></div>
+      </div>
+      <div class="dom-row">
+        <div class="dom-head"><span>4. Security+ SY0-701 Final Exam (75%+)</span><span class="mono">${examPassed ? "Passed (" + bestExam.pct + "%)" : bestExam ? "Best " + bestExam.pct + "%" : "Not taken"}</span></div>
+        <div class="prog-mini"><i style="width:${pExam}%"></i></div>
+      </div>
+      <div class="dom-row">
+        <div class="dom-head"><span>5. Live Portfolio Projects (GitHub)</span><span class="mono">${projectsDone}/${PORTFOLIO_PROJECTS.length} (${pProjects}%)</span></div>
+        <div class="prog-mini"><i style="width:${pProjects}%"></i></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="sec-h" id="portfolio">Portfolio Capstone Projects (Resume-Ready Live Builds)</div>
+  <p class="page-sub" style="margin-bottom:16px">Browser labs build intuition; real homelab builds win interviews. Complete these 3 free, open-source projects on your own machine or cloud free tier, check off each milestone, and publish the write-ups on GitHub.</p>
+  <div class="cap-list">
+    ${PORTFOLIO_PROJECTS.map((proj) => {
+      const st = projectProgress(proj);
+      const saved = (S.projects && S.projects[proj.id]) || {};
+      return `<article class="cap-card ${st.complete ? "cap-done" : ""}" data-pid="${esc(proj.id)}">
+        <div class="cap-head">
+          <div class="mod-top">
+            <span class="mod-code">${esc(proj.code)}</span>
+            <span class="tag">${esc(proj.role)}</span>
+            <span class="tag ${st.complete ? "accent" : ""}" style="margin-left:auto">${st.done}/${st.total} steps</span>
+          </div>
+          <h3>${esc(proj.title)}</h3>
+          <p class="cap-desc">${esc(proj.summary)}</p>
+          <div class="lab-tools-line mono">
+            <span class="muted-txt">Stack:</span>
+            ${proj.tools.map((t) => `<code>${esc(t)}</code>`).join("")}
+          </div>
+        </div>
+        <div class="cap-steps">
+          ${proj.steps.map((stepText, si) => `
+            <label class="cap-check ${saved[si] ? "checked" : ""}">
+              <input type="checkbox" data-pid="${esc(proj.id)}" data-si="${si}" ${saved[si] ? "checked" : ""}>
+              <span>${esc(stepText)}</span>
+            </label>`).join("")}
+        </div>
+        <div class="cap-resume">
+          <div class="cap-resume-bar">
+            <span class="mono accent-txt" style="font-size:.72rem;letter-spacing:.1em;text-transform:uppercase">Resume bullet template</span>
+            <button type="button" class="art-btn cap-copy" data-pid="${esc(proj.id)}">Copy bullet</button>
+          </div>
+          <p class="cap-bullet">${esc(proj.resumeBullet)}</p>
+        </div>
+      </article>`;
+    }).join("")}
+  </div>
+
   <div class="sec-h">Level status</div>
   ${SEC_LEVELS.map((lv) => {
     const lp = levelProgress(lv);
@@ -1070,9 +1233,46 @@ function renderProgress() {
   <div class="reset-zone">
     <button class="btn small ghost" id="reset-btn">Reset all progress</button>
   </div>`;
+
+  app.querySelectorAll('.cap-check input[type="checkbox"]').forEach((cb) => {
+    cb.addEventListener("change", () => {
+      const pid = cb.dataset.pid;
+      const si = cb.dataset.si;
+      if (!S.projects[pid]) S.projects[pid] = {};
+      if (cb.checked) S.projects[pid][si] = true;
+      else delete S.projects[pid][si];
+      save();
+      const proj = PORTFOLIO_PROJECTS.find((p) => p.id === pid);
+      if (proj && projectProgress(proj).complete) toast("Portfolio project complete: " + proj.code);
+      renderProgress();
+    });
+  });
+
+  app.querySelectorAll(".cap-copy").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const proj = PORTFOLIO_PROJECTS.find((p) => p.id === btn.dataset.pid);
+      if (!proj) return;
+      const doneCopy = () => {
+        btn.textContent = "Copied";
+        btn.classList.add("active");
+        setTimeout(() => { btn.textContent = "Copy bullet"; btn.classList.remove("active"); }, 1400);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(proj.resumeBullet).then(doneCopy).catch(() => {});
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = proj.resumeBullet; document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); doneCopy(); } catch (e) {}
+        ta.remove();
+      }
+    });
+  });
+
   document.getElementById("reset-btn").onclick = () => {
-    if (confirm("Erase all local progress? This cannot be undone.")) {
-      S = defaults(); save(); renderHUD(); renderProgress(); toast("Progress reset");
+    if (confirm("Erase all local progress including completed labs and portfolio checklists? This cannot be undone.")) {
+      S = defaults(); save();
+      try { localStorage.removeItem(LKEY); } catch (e) {}
+      renderHUD(); renderProgress(); toast("Progress reset");
     }
   };
 }
