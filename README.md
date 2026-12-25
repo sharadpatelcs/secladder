@@ -8,7 +8,7 @@ Practice-first security curriculum with a full CompTIA Security+ (SY0-701) track
 
 - 5 tracks: Foundations (Beginner) → Core Security (Intermediate) → Advanced → **Security+ (SY0-701)** → Expert
 - 25 modules, each stating the exact skill practiced
-- 102 lessons: concept intro → full explanation (what/mechanism/real-world/pitfalls) → simple at-a-glance diagram → real artifact with annotated lines → detailed diagram → 3-question check
+- 107 lessons: concept intro → full explanation (what/mechanism/real-world/pitfalls) → simple at-a-glance diagram → real artifact with annotated lines → detailed diagram → 3-question check
 - 25 module assessments, pass at 4/5
 - Full-text search across every lesson
 
