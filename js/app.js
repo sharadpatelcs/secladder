@@ -109,14 +109,208 @@ function renderHUD() {
   document.getElementById("done-fill").style.width = Math.round((doneCount() / TOTAL_SUBS) * 100) + "%";
 }
 
-/* ---------- artifact renderer ---------- */
+/* ---------- artifact renderer (interactive terminal / highlights) ---------- */
+function splitArtifactLines(html) {
+  const rawLines = String(html || "").replace(/\r\n/g, "\n").split("\n");
+  const openStack = [];
+  return rawLines.map((line) => {
+    const prefix = openStack.join("");
+    const tagRe = /<\/?span\b[^>]*>/gi;
+    let m;
+    while ((m = tagRe.exec(line)) !== null) {
+      if (m[0].toLowerCase().startsWith("</")) openStack.pop();
+      else openStack.push(m[0]);
+    }
+    const suffix = "</span>".repeat(openStack.length);
+    return prefix + line + suffix;
+  });
+}
+
 function artifactHTML(a) {
   if (!a) return "";
-  return `<figure class="artifact">
-    <div class="art-bar"><span class="art-title">${esc(a.caption || "artifact")}</span><span class="art-lang">${esc(a.type || "")}</span></div>
-    <pre>${a.body}</pre>
+  const lines = splitArtifactLines(a.body);
+  let keyIdx = 0;
+  const rows = lines.map((lineHtml, idx) => {
+    const isErr = /class="[^"]*\berr\b/.test(lineHtml);
+    const isHl = /class="[^"]*\bhl\b/.test(lineHtml);
+    const isKw = /class="[^"]*\bkw\b/.test(lineHtml);
+    const isKey = isErr || isHl || isKw;
+    const kAttr = isKey ? ` data-key="${++keyIdx}"` : "";
+    const kCls = isKey ? ` has-key ${isErr ? "k-err" : isHl ? "k-hl" : "k-kw"}` : "";
+    const ln = String(idx + 1).padStart(2, "0");
+    return `<div class="art-line${kCls}" data-ln="${idx + 1}"${kAttr}><span class="ln">${ln}</span><span class="lc">${lineHtml || " "}</span></div>`;
+  }).join("");
+
+  const hasKeys = keyIdx > 0;
+  return `<figure class="artifact" data-keys="${keyIdx}">
+    <div class="art-bar">
+      <div class="art-meta">
+        <span class="art-title">${esc(a.caption || "artifact")}</span>
+        ${a.type ? `<span class="art-lang">${esc(a.type)}</span>` : ""}
+      </div>
+      <div class="art-tools">
+        ${hasKeys ? `
+          <button type="button" class="art-btn" data-act="hunt" title="Mask highlights and click to spot key lines">Hunt</button>
+          <button type="button" class="art-btn" data-act="focus" title="Dim surrounding lines to focus on indicators">Focus</button>
+          <span class="art-step">
+            <button type="button" class="art-btn icon" data-act="prev" title="Previous highlighted line">&lt;</button>
+            <span class="art-counter" data-role="counter">0/${keyIdx}</span>
+            <button type="button" class="art-btn icon" data-act="next" title="Next highlighted line">&gt;</button>
+          </span>
+        ` : ""}
+        <button type="button" class="art-btn" data-act="copy" title="Copy raw artifact text">Copy</button>
+      </div>
+    </div>
+    ${hasKeys ? `<div class="art-hunt-bar" hidden>
+      <span class="hunt-msg" data-role="hunt-msg">Click the ${keyIdx} key ${keyIdx === 1 ? "line" : "lines"} in this artifact.</span>
+      <div class="hunt-right">
+        <span class="hunt-score" data-role="hunt-score">0/${keyIdx} spotted</span>
+        <button type="button" class="art-btn" data-act="reveal">Reveal</button>
+      </div>
+    </div>` : ""}
+    <pre class="art-code">${rows}</pre>
     ${a.notes ? `<figcaption class="art-notes">${a.notes}</figcaption>` : ""}
   </figure>`;
+}
+
+function initArtifacts(root) {
+  root.querySelectorAll(".artifact").forEach((fig) => {
+    const totalKeys = +(fig.dataset.keys || 0);
+    const lines = Array.from(fig.querySelectorAll(".art-line"));
+    const keyLines = lines.filter((el) => el.dataset.key);
+    const huntBar = fig.querySelector(".art-hunt-bar");
+    const huntMsg = fig.querySelector('[data-role="hunt-msg"]');
+    const huntScore = fig.querySelector('[data-role="hunt-score"]');
+    const counter = fig.querySelector('[data-role="counter"]');
+    const notes = fig.querySelector(".art-notes");
+    const btnHunt = fig.querySelector('[data-act="hunt"]');
+    const btnFocus = fig.querySelector('[data-act="focus"]');
+    const btnCopy = fig.querySelector('[data-act="copy"]');
+    const btnPrev = fig.querySelector('[data-act="prev"]');
+    const btnNext = fig.querySelector('[data-act="next"]');
+    const btnReveal = fig.querySelector('[data-act="reveal"]');
+
+    let stepPos = -1;
+    let huntActive = false;
+    const foundKeys = new Set();
+
+    function setActiveKey(idx) {
+      keyLines.forEach((el) => el.classList.remove("active-key"));
+      if (idx < 0 || idx >= keyLines.length) {
+        stepPos = -1;
+        if (counter) counter.textContent = "0/" + totalKeys;
+        return;
+      }
+      stepPos = idx;
+      const target = keyLines[idx];
+      target.classList.add("active-key");
+      target.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      if (counter) counter.textContent = (idx + 1) + "/" + totalKeys;
+    }
+
+    function updateHuntUI(msg) {
+      if (huntScore) huntScore.textContent = foundKeys.size + "/" + totalKeys + " spotted";
+      if (huntMsg && msg) huntMsg.textContent = msg;
+      if (foundKeys.size === totalKeys && totalKeys > 0) {
+        fig.classList.add("hunt-done");
+        if (notes) notes.classList.remove("masked");
+        if (huntMsg) huntMsg.textContent = "All indicators spotted. Analyst notes unlocked.";
+      }
+    }
+
+    function toggleHunt(on) {
+      huntActive = typeof on === "boolean" ? on : !huntActive;
+      fig.classList.toggle("hunt-mode", huntActive);
+      fig.classList.remove("hunt-done");
+      if (btnHunt) btnHunt.classList.toggle("active", huntActive);
+      if (huntBar) huntBar.hidden = !huntActive;
+      foundKeys.clear();
+      lines.forEach((el) => el.classList.remove("found", "miss", "active-key"));
+      if (huntActive) {
+        fig.classList.remove("focus-mode");
+        if (btnFocus) btnFocus.classList.remove("active");
+        if (notes) notes.classList.add("masked");
+        setActiveKey(-1);
+        updateHuntUI("Click the " + totalKeys + " key " + (totalKeys === 1 ? "line" : "lines") + " in this artifact.");
+      } else {
+        if (notes) notes.classList.remove("masked");
+      }
+    }
+
+    lines.forEach((line) => {
+      line.addEventListener("click", () => {
+        if (huntActive) {
+          if (line.dataset.key) {
+            line.classList.add("found");
+            line.classList.remove("miss");
+            foundKeys.add(line.dataset.key);
+            updateHuntUI("Line " + line.dataset.ln.padStart(2, "0") + " is a key indicator.");
+          } else {
+            line.classList.remove("miss");
+            void line.offsetWidth;
+            line.classList.add("miss");
+            updateHuntUI("Line " + line.dataset.ln.padStart(2, "0") + " is surrounding context. Keep scanning.");
+          }
+          return;
+        }
+        line.classList.toggle("pinned");
+        if (line.dataset.key) {
+          const idx = keyLines.indexOf(line);
+          if (idx >= 0) setActiveKey(idx);
+        }
+      });
+    });
+
+    if (btnHunt) btnHunt.addEventListener("click", () => toggleHunt());
+    if (btnFocus) {
+      btnFocus.addEventListener("click", () => {
+        if (huntActive) toggleHunt(false);
+        const on = fig.classList.toggle("focus-mode");
+        btnFocus.classList.toggle("active", on);
+      });
+    }
+    if (btnPrev) {
+      btnPrev.addEventListener("click", () => {
+        if (huntActive) toggleHunt(false);
+        const nextIdx = stepPos <= 0 ? keyLines.length - 1 : stepPos - 1;
+        setActiveKey(nextIdx);
+      });
+    }
+    if (btnNext) {
+      btnNext.addEventListener("click", () => {
+        if (huntActive) toggleHunt(false);
+        const nextIdx = (stepPos + 1) % keyLines.length;
+        setActiveKey(nextIdx);
+      });
+    }
+    if (btnReveal) {
+      btnReveal.addEventListener("click", () => {
+        keyLines.forEach((el) => {
+          el.classList.add("found");
+          foundKeys.add(el.dataset.key);
+        });
+        updateHuntUI("All indicators revealed.");
+      });
+    }
+    if (btnCopy) {
+      btnCopy.addEventListener("click", () => {
+        const plain = lines.map((el) => (el.querySelector(".lc")?.textContent || "")).join("\n");
+        const done = () => {
+          btnCopy.textContent = "Copied";
+          btnCopy.classList.add("active");
+          setTimeout(() => { btnCopy.textContent = "Copy"; btnCopy.classList.remove("active"); }, 1400);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(plain).then(done).catch(() => {});
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = plain; document.body.appendChild(ta); ta.select();
+          try { document.execCommand("copy"); done(); } catch (e) {}
+          ta.remove();
+        }
+      });
+    }
+  });
 }
 function diagramHTML(d) {
   if (!d) return "";
@@ -325,6 +519,7 @@ function renderLesson(key) {
     <p class="sub">${s.quiz.length} questions. Answers reference the artifact above.</p>
     <div id="q-body"></div>
   </section>`;
+  initArtifacts(app);
   buildQuiz("q-body", key, s.quiz, {
     onFinish: (score, total) => {
       S.done[key] = { score, total, ts: Date.now() };
